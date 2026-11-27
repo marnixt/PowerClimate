@@ -138,6 +138,7 @@ class AssistPumpController:
         is_running: bool,
         hvac_mode: str = "heat",
         water_at_limit: bool | None = None,
+        room_control: bool = False,
     ) -> AssistTimerState:
         """Update timer state based on current conditions.
 
@@ -151,6 +152,8 @@ class AssistPumpController:
             is_running: Whether the device is currently running.
             water_at_limit: Whether the water heat pump's room control can
                 push no harder; None without room control.
+            room_control: The pump's own room control runs (comfort preset);
+                eta_low then does not count as an off condition.
 
         Returns:
             Updated AssistTimerState.
@@ -191,6 +194,7 @@ class AssistPumpController:
         off_result = self._condition_checker.check_off_conditions(
             room_temp, target_temp, room_eta_minutes, room_derivative,
             hvac_mode=hvac_mode,
+            room_control=room_control,
         )
 
         # Update timers based on conditions (mutually exclusive)

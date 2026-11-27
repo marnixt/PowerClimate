@@ -28,6 +28,7 @@ ROOM_PI_ATTRIBUTES = (
     "room_pi_integrating",
     "room_pi_supply_hot",
     "room_pi_assist_running",
+    "room_pi_approaching",
     "room_pi_at_limit",
 )
 

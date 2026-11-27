@@ -99,7 +99,7 @@ wijzigen** (naam, ruimtesensoren, gemirrorde thermostaten en apparaten),
     2. **Water op of boven de waterdrempel** (standaard 40 °C): de waterwarmtepomp draait warm. Dit gebruikt de gemiddelde watertemperatuur, zodat een korte piek (bijvoorbeeld een ketel die via dezelfde leiding warm water maakt) de assists niet aanzet.
     3. **Stilstand onder het doel**: temperatuurverloop ≤ 0 en de ruimte zit meer dan het stilstandverschil (0,5 °C) onder het doel. Als de [kamerregeling](#kamerregeling-preset-comfort) van de waterwarmtepomp draait, pas als de waterwarmtepomp niet harder kan.
   - **Uit-condities**:
-    1. **ETA onder de uit-drempel** (standaard 15 minuten).
+    1. **ETA onder de uit-drempel** (standaard 15 minuten). Niet voor een assist waarvan de [kamerregeling](#kamerregeling-preset-comfort) draait: die pomp schakelt terug in plaats van uit.
     2. **Stilstand op het doel**: temperatuurverloop ≤ 0 en de ruimte zit binnen het stilstandverschil van het doel.
   - Zolang een conditie geldt loopt haar timer en wordt de tegenovergestelde timer gereset; geldt geen van beide, dan resetten ze allebei.
   - PowerClimate schakelt pas als een conditie de volle timerduur heeft gegolden.
@@ -251,10 +251,18 @@ Alleen voor de waterwarmtepomp:
 
 Alleen voor luchtwarmtepompen:
 
+- **Bijna op doel**: zolang de ETA onder de uit-drempel van de assists ligt,
+  valt de integraal terug naar nul en groeit hij niet. Het setpoint is dan de
+  apparaattemperatuur plus de kamerafwijking, zodat de pomp terugschakelt
+  voordat de kamer er is; wat de integraal tijdens een lange opwarming
+  opbouwde, zou hem anders op vol vermogen voorbij het doel houden. De
+  conditie *ETA onder de uit-drempel* telt voor zo'n pomp niet; de andere
+  uit-condities wel.
 - De regels voor minimaal blijven: een assist draait minimaal als de kamer op
   het doel is of zijn uit-timer loopt, en comfort vervangt alleen de
-  setpoint-modus. Zolang hij minimaal draait, staat de integraal stil.
-- Staat de pomp uit, dan begint zijn integraal opnieuw als hij weer aangaat.
+  setpoint-modus.
+- Draait de pomp minimaal of staat hij uit, dan begint zijn integraal opnieuw
+  zodra hij weer comfort draait.
 
 **Gebruik het met een thermostaat die niemand met de hand bedient.** Het
 setpoint dat de regeling stuurt, wijkt bewust af van het kamerdoel. Als
@@ -270,8 +278,8 @@ sectie **Regelgedrag** van de pagina van de warmtepomp (**Kamerregeling
 warmtepompen staat het uit. De preset `comfort` verschijnt zodra een
 warmtepomp het aan heeft. Elke warmtepomp heeft een sensor **HPx
 kamercorrectie** met de correctie (setpoint min apparaattemperatuur), en de
-afwijking, het P- en I-deel en of de warmtepomp aan zijn grens zit als
-attributen, zodat je de regelaar in een grafiek kunt volgen.
+afwijking, het P- en I-deel, of de kamer bijna op doel is en of de
+warmtepomp aan zijn grens zit als attributen, zodat je de regelaar in een grafiek kunt volgen.
 
 ## Geavanceerde opties
 

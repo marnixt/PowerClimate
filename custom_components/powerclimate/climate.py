@@ -515,6 +515,7 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
 
         if await self._handle_water_overshoot_control(device, entity_id, is_running):
             self._hp_modes[entity_id] = MODE_OFF
+            self._rooms.pop(entity_id, None)
             return "off"
 
         if (
@@ -523,6 +524,7 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
             and not self._water_demand()
         ):
             self._hp_modes[entity_id] = MODE_OFF
+            self._rooms.pop(entity_id, None)
             return "off"
 
         desired_devices.add(entity_id)
@@ -663,6 +665,13 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
                 await self._hold_assist_off(device, entity_id, is_running)
                 continue
 
+            # Room control runs for this pump in comfort (heating only).
+            room_control = (
+                self._attr_preset_mode == PRESET_COMFORT
+                and self._config.device_room_control(device)
+                and not self._is_cooling()
+            )
+
             # Update assist controller timers
             current_hvac_mode = self._attr_hvac_mode.value if self._attr_hvac_mode else "heat"
             self._assist_controller.update_timers(
@@ -675,6 +684,7 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
                 is_running,
                 hvac_mode=current_hvac_mode,
                 water_at_limit=self._water_room_at_limit(),
+                room_control=room_control,
             )
 
             # Handle ON/OFF control if enabled
@@ -701,11 +711,14 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
                 room_at_target,
                 timer_state.off_timer_seconds,
                 bool(device.get(CONF_ALLOW_ON_OFF_CONTROL)),
-                room_control=(
-                    self._config.device_room_control(device) and not self._is_cooling()
-                ),
+                room_control=room_control,
             )
             self._hp_modes[entity_id] = assist_mode
+            if assist_mode != MODE_COMFORT:
+                # Minimal (or another mode) takes over: the room control
+                # starts afresh once comfort returns, so a push built up
+                # before does not come back at full strength.
+                self._rooms.pop(entity_id, None)
 
             target = self._calculate_mode_target(
                 assist_mode,
@@ -715,6 +728,10 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
                 current_power,
                 current_target,
                 room_control=assist_mode == MODE_COMFORT,
+                approaching=staging.room_near_target(
+                    self._room_eta_hours,
+                    self._config.assist_off_eta_threshold_minutes,
+                ),
             )
 
             desired_devices.add(entity_id)
@@ -870,12 +887,13 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
         *,
         room_control: bool = False,
         assist_running: bool = False,
+        approaching: bool = False,
     ) -> float:
         """Calculate target temperature for a given mode; see calculate_mode_target.
 
         room_control enables the device's room controller (comfort mode);
         the supply temperature and assist_running only apply to the water
-        heat pump.
+        heat pump, approaching (room near target) only to an assist pump.
         """
         cooling = self._is_cooling()
         is_water = self._config.is_water_device(device, index)
@@ -922,6 +940,7 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
                         water_filtered=self._water_filtered() if is_water else None,
                         assist_running=assist_running,
                         overshoot=self._water_overshoot(),
+                        approaching=approaching,
                         now=datetime.now(UTC),
                     )
                 )

@@ -99,7 +99,7 @@ room sensors, mirrored thermostats and devices), **Advanced options** and
     2. **Water at or above the water threshold** (40 °C by default): the water heat pump runs hot. This uses the smoothed water temperature, so a short spike (such as a boiler making hot water through the same pipe) does not turn assists on.
     3. **Stalled below target**: room derivative ≤ 0 and the room is more than the stall delta (0.5 °C) below target. With the water heat pump's [room control](#room-control-comfort-preset) running, only once the water heat pump cannot push harder.
   - **Off conditions**:
-    1. **ETA below the off-threshold** (15 minutes by default).
+    1. **ETA below the off-threshold** (15 minutes by default). Not for an assist whose [room control](#room-control-comfort-preset) runs: that pump slows down instead.
     2. **Stalled at target**: room derivative ≤ 0 and the room is within the stall delta of the target.
   - While a condition holds, its timer runs and the opposite timer resets; when neither holds, both reset.
   - PowerClimate acts only when a condition held for the full timer duration.
@@ -242,10 +242,17 @@ Water heat pump only:
 
 Air heat pumps only:
 
+- **Near target**: while the ETA is below the assist off-threshold, the
+  integral drops to zero and does not grow. The setpoint is then the device
+  temperature plus the room error, so the pump slows down before the room gets
+  there; what the integral built up during a long warm-up would otherwise keep
+  it at full power past the target. The *ETA below the off-threshold*
+  condition does not count for such a pump; it still turns off on the other
+  off conditions.
 - The minimal rules stay: an assist runs minimal when the room is at target or
-  its off timer runs, and comfort only replaces the setpoint mode. The integral
-  holds while it runs minimal.
-- When the pump is off, its integral starts afresh the next time it turns on.
+  its off timer runs, and comfort only replaces the setpoint mode.
+- When the pump runs minimal or is off, its integral starts afresh once it
+  runs comfort again.
 
 **Use it with a thermostat nobody sets by hand.** The setpoint it sends
 differs from the room target on purpose. If people also use that thermostat
@@ -259,8 +266,9 @@ behavior** section of the heat pump's page (**Room control (Comfort preset)**
 and **Room control integral time**). It is off for new heat pumps. The
 `comfort` preset appears once a heat pump has it on. Each heat pump has an
 **HPx Room Correction** sensor with the correction (setpoint minus device
-temperature), and the error, the P and I parts and whether the heat pump is at
-its limit as attributes, so you can graph the controller.
+temperature), and the error, the P and I parts, whether the room is near
+target and whether the heat pump is at its limit as attributes, so you can
+graph the controller.
 
 ## Advanced Options
 

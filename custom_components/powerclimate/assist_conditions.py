@@ -71,12 +71,20 @@ class AssistConditionChecker:
         self, room_temp: float | None, target_temp: float | None,
         room_eta_minutes: float | None, room_derivative: float | None,
         hvac_mode: str = _HVAC_HEAT,
+        room_control: bool = False,
     ) -> ConditionResult:
         """Check if any assist OFF condition is met.
 
         For heating: eta_low, overshoot, stalled_at_target.
         For cooling: eta_low (room nearly cool enough), undershoot, stalled_at_target_cool.
+
+        room_control: the pump's room control runs (comfort preset). eta_low
+        does not count then: the room control lets go of its integral instead,
+        so the pump slows down and keeps running instead of stopping short of
+        the target.
         """
+        if room_control:
+            room_eta_minutes = None
         if hvac_mode == _HVAC_COOL:
             result = self._check_eta_low(room_eta_minutes)
             if result.met:

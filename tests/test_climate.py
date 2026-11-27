@@ -12,6 +12,7 @@ from custom_components.powerclimate.const import (
     CONF_CLIMATE_ENTITY,
     MODE_BOOST,
     MODE_COMFORT,
+    MODE_MINIMAL,
     MODE_OFF,
     MODE_SETPOINT,
     MODE_SUPPLY_ADVICE,
@@ -34,6 +35,7 @@ def fake_config(**overrides) -> SimpleNamespace:
         "device_room_control_ti_minutes": lambda _device, _index: 30.0,
         "is_water_device": lambda _device, _index: False,
         "assist_water_temp_threshold": 40.0,
+        "assist_off_eta_threshold_minutes": 15.0,
     }
     return SimpleNamespace(**{**defaults, **overrides})
 
@@ -1128,6 +1130,39 @@ def test_assist_that_stops_loses_its_integral() -> None:
     _process_main_only(entity)
 
     assert "climate.air2" not in entity._rooms
+
+
+def test_assist_that_runs_minimal_loses_its_integral() -> None:
+    """Back from minimal, a pump starts its room control afresh."""
+    entity = _make_comfort_assists()
+    entity._rooms["climate.air1"] = MagicMock()
+    entity._assist_controller.get_timer_state.return_value = SimpleNamespace(
+        off_timer_seconds=0.0, on_timer_seconds=0.0, active_condition="none"
+    )
+
+    asyncio.run(entity._process_air_devices(21.6, True, None, entity._payloads, set(), {}))
+
+    assert entity._hp_modes["climate.air1"] == MODE_MINIMAL
+    assert "climate.air1" not in entity._rooms
+
+
+def test_comfort_assist_room_near_target() -> None:
+    """eta_low does not stop a pump with room control; its integral lets go instead."""
+    entity = _make_comfort_assists()
+    entity._room_eta_hours = 0.125  # 7.5 minutes
+
+    _process_main_only(entity)
+
+    timer_calls = {
+        call.args[0]: call.kwargs["room_control"]
+        for call in entity._assist_controller.update_timers.call_args_list
+    }
+    assert timer_calls == {"climate.air1": True, "climate.air2": False}
+    approaching = {
+        call.args[2][CONF_CLIMATE_ENTITY]: call.kwargs["approaching"]
+        for call in entity._calculate_mode_target.call_args_list
+    }
+    assert approaching["climate.air1"] is True
 
 
 def test_assist_heating_reads_air_heat_pump_modes() -> None:

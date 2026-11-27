@@ -77,6 +77,11 @@ class PIController:
         )
         self._last_update = None
 
+    def cap_integral(self, maximum: float) -> None:
+        """Lower the integral to ``maximum`` when it is above it."""
+        if self._integral is not None and self._integral > maximum:
+            self._integral = maximum
+
     def update(
         self,
         error: float,

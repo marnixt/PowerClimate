@@ -320,6 +320,33 @@ class TestAssistConditionChecker:
 
         assert result.met is False
 
+    def test_eta_low_does_not_count_with_room_control(self):
+        """With room control the pump slows down near target instead of stopping."""
+        checker = AssistConditionChecker(MockConfig(assist_off_eta_threshold_minutes=15))
+
+        result = checker.check_off_conditions(
+            room_temp=21.3,
+            target_temp=21.5,
+            room_eta_minutes=7.5,
+            room_derivative=1.6,
+            room_control=True,
+        )
+
+        assert result.met is False
+
+    def test_overshoot_still_counts_with_room_control(self):
+        checker = AssistConditionChecker(MockConfig())
+
+        result = checker.check_off_conditions(
+            room_temp=21.5,
+            target_temp=21.5,
+            room_eta_minutes=None,
+            room_derivative=0.5,
+            room_control=True,
+        )
+
+        assert result.name == "overshoot"
+
     # --- Priority Tests ---
 
     def test_on_condition_priority_eta_first(self):

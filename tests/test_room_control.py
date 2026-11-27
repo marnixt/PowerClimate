@@ -28,6 +28,7 @@ def _setpoint(
     water_filtered: float | None = 30.0,
     assist_running: bool = False,
     overshoot: bool = False,
+    approaching: bool = False,
     ti_minutes: float = 30.0,
 ) -> float | None:
     """Return the setpoint the correction leads to (water heat pump by default)."""
@@ -40,6 +41,7 @@ def _setpoint(
         water_filtered=water_filtered,
         assist_running=assist_running,
         overshoot=overshoot,
+        approaching=approaching,
         now=at,
     )
     if correction is None or current_temp is None:
@@ -196,3 +198,56 @@ def test_air_heat_pump_without_supply_keeps_integrating() -> None:
     assert controller.summary["room_pi_i"] == pytest.approx(0.3, abs=0.01)
     assert controller.summary["room_pi_supply_hot"] is False
     assert controller.at_limit is False
+
+
+# Air heat pump: no supply temperature.
+AIR = {"water_filtered": None, "ti_minutes": 15.0}
+
+
+def test_room_near_target_drops_the_built_up_integral() -> None:
+    """A long warm-up builds a push; close to the target it is let go."""
+    controller = _controller()
+    _setpoint(controller, room=21.2, target=21.5, current_temp=21.2, **AIR)
+    at = _run(controller, T0, 60, room=21.2, target=21.5, current_temp=21.2, **AIR)
+    assert controller.summary["room_pi_i"] > 1.0
+
+    at += timedelta(minutes=1)
+    setpoint = _setpoint(
+        controller, at, room=21.3, target=21.5, current_temp=21.3, approaching=True, **AIR
+    )
+
+    # Only the room error is left: the pump slows down instead of overshooting.
+    assert setpoint == 21.5
+    assert controller.summary["room_pi_i"] == 0.0
+    assert controller.summary["room_pi_approaching"] is True
+
+
+def test_integral_does_not_grow_while_the_room_is_near_target() -> None:
+    controller = _controller()
+    _setpoint(controller, room=21.3, target=21.5, current_temp=21.3, approaching=True, **AIR)
+
+    _run(controller, T0, 30, room=21.3, target=21.5, current_temp=21.3, approaching=True, **AIR)
+
+    assert controller.summary["room_pi_i"] == 0.0
+    assert controller.summary["room_pi_integrating"] is False
+
+
+def test_near_target_keeps_a_negative_integral() -> None:
+    """Only a push is dropped; a pull back from an overshoot stays."""
+    controller = _controller()
+    _setpoint(controller, room=21.7, target=21.5, current_temp=21.7, **AIR)
+    at = _run(controller, T0, 30, room=21.7, target=21.5, current_temp=21.7, **AIR)
+    pulled = controller.summary["room_pi_i"]
+    assert pulled < 0
+
+    _setpoint(
+        controller,
+        at + timedelta(minutes=1),
+        room=21.4,
+        target=21.5,
+        current_temp=21.4,
+        approaching=True,
+        **AIR,
+    )
+
+    assert controller.summary["room_pi_i"] == pytest.approx(pulled)

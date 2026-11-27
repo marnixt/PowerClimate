@@ -41,6 +41,12 @@ def test_room_eta_unknown_without_readings() -> None:
     assert staging.room_eta_hours(None, 21.0, 0.5, cooling=False) is None
 
 
+def test_room_near_target_below_the_eta_threshold() -> None:
+    assert staging.room_near_target(0.125, 15.0) is True  # 7.5 minutes
+    assert staging.room_near_target(0.5, 15.0) is False
+    assert staging.room_near_target(None, 15.0) is False
+
+
 def test_water_overshoot_uses_maximum_overshoot() -> None:
     assert staging.water_overshoot(21.6, 21.0, 0.5, cooling=False) is True
     assert staging.water_overshoot(21.5, 21.0, 0.5, cooling=False) is False

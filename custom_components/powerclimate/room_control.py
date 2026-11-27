@@ -19,6 +19,11 @@ while an assist pump heats: a room above target is then the assist's doing,
 not a sign that the water heat pump pushes too hard. An air heat pump passes
 no supply temperature and no running assist, so neither rule applies to it.
 
+For an assist pump the caller reports when the room reaches the target soon
+(the ETA below the assist off threshold). The integral then drops to zero and
+does not grow: what it built up during a long warm-up would otherwise keep the
+pump at full power past the target.
+
 Each heat pump that takes part has its own controller. Pure logic: the caller
 passes the readings and the current time, so the control can be tested
 without Home Assistant.
@@ -88,6 +93,7 @@ class RoomController:
         water_filtered: float | None = None,
         assist_running: bool = False,
         overshoot: bool = False,
+        approaching: bool = False,
         now: datetime,
     ) -> float | None:
         """Return the correction (°C) on the device temperature.
@@ -103,6 +109,10 @@ class RoomController:
                 pump).
             overshoot: True when the room is above target plus the maximum
                 overshoot.
+            approaching: True when the room reaches the target soon at the
+                current rate (assist pump). The integral then lets go of its
+                push and does not grow, so the pump slows down before the
+                room gets there instead of overshooting.
             now: Current time.
 
         Returns None (normal setpoint logic) without a room temperature, a
@@ -126,6 +136,9 @@ class RoomController:
             # stays frozen until the morning and overshoots the room.
             self._pi.initialize(ROOM_PI_KP * error, error, config)
 
+        if approaching:
+            self._pi.cap_integral(0.0)
+
         supply_hot = (
             water_filtered is not None
             and water_filtered >= self._tuning.assist_water_temp_threshold
@@ -134,7 +147,7 @@ class RoomController:
             error,
             now,
             config,
-            allow_increase=not supply_hot,
+            allow_increase=not (supply_hot or approaching),
             allow_decrease=not assist_running,
         )
         correction = config.output_min if overshoot else result.output
@@ -161,6 +174,7 @@ class RoomController:
             correction=correction,
             supply_hot=supply_hot,
             assist_running=assist_running,
+            approaching=approaching,
             at_limit=self.at_limit,
         )
         return correction
