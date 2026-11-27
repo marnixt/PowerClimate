@@ -8,20 +8,26 @@ from pathlib import Path
 import pytest
 
 from custom_components.powerclimate.config_flow_handlers import (
+    FIELD_AIR_CLIMATES,
+    FIELD_WATER_CLIMATE,
     advanced_form_defaults,
     air_device_defaults,
     build_advanced_schema,
     build_experimental_schema,
     build_global_schema,
+    build_select_devices_schema,
     entry_name_from_input,
     experimental_form_defaults,
     flatten_section_data,
+    global_form_defaults,
     parse_offset,
     process_advanced_input,
     process_air_device_input,
     process_experimental_input,
     process_global_input,
+    process_select_devices_input,
     process_water_device_input,
+    select_devices_defaults,
     validate_advanced_input,
     water_device_defaults,
 )
@@ -218,6 +224,83 @@ class TestExperimentalOptions:
         assert processed == {
             CONF_SUPPLY_ADVICE_SENSOR: None,
         }
+
+
+class TestClearableFields:
+    """An emptied optional selector must not snap back to the stored value."""
+
+    def test_water_device_can_be_cleared(self):
+        defaults = select_devices_defaults(
+            {CONF_CLIMATE_ENTITY: "climate.tado"},
+            [{CONF_CLIMATE_ENTITY: "climate.airco"}],
+            None,
+        )
+        submitted = build_select_devices_schema(defaults)(
+            {"water_device": {}, "air_devices": {FIELD_AIR_CLIMATES: ["climate.airco"]}}
+        )
+
+        water, air, errors = process_select_devices_input(flatten_section_data(submitted))
+
+        assert errors == {}
+        assert water is None
+        assert air == ["climate.airco"]
+
+    def test_air_devices_can_be_cleared(self):
+        defaults = select_devices_defaults(
+            {CONF_CLIMATE_ENTITY: "climate.water_hp"},
+            [{CONF_CLIMATE_ENTITY: "climate.airco"}],
+            None,
+        )
+        submitted = build_select_devices_schema(defaults)(
+            {"water_device": {FIELD_WATER_CLIMATE: "climate.water_hp"}, "air_devices": {}}
+        )
+
+        water, air, errors = process_select_devices_input(flatten_section_data(submitted))
+
+        assert errors == {}
+        assert water == "climate.water_hp"
+        assert air == []
+
+    def test_stored_devices_are_suggested(self):
+        defaults = select_devices_defaults({CONF_CLIMATE_ENTITY: "climate.tado"}, [], None)
+        schema = build_select_devices_schema(defaults)
+        water_section = schema.schema["water_device"].schema.schema
+        (marker,) = water_section
+
+        assert marker.description == {"suggested_value": "climate.tado"}
+
+    def test_mirrors_can_be_cleared(self):
+        base = {
+            CONF_ENTRY_NAME: "Home",
+            CONF_ROOM_SENSORS: ["sensor.living_room"],
+            CONF_MIRROR_CLIMATE_ENTITIES: ["climate.tado"],
+        }
+        submitted = build_global_schema(global_form_defaults(base, None))(
+            {
+                "general": {
+                    CONF_ENTRY_NAME: "Home",
+                    CONF_ROOM_SENSORS: ["sensor.living_room"],
+                },
+                "mirrors": {},
+            }
+        )
+
+        _, data, errors = process_global_input(flatten_section_data(submitted), base)
+
+        assert errors == {}
+        assert data[CONF_MIRROR_CLIMATE_ENTITIES] == []
+
+    def test_supply_advice_sensor_can_be_cleared(self):
+        defaults = experimental_form_defaults(
+            {CONF_SUPPLY_ADVICE_SENSOR: "sensor.supply_advice"}, None
+        )
+        submitted = build_experimental_schema(defaults)(
+            {"supply_control": {}, "room_control": {}}
+        )
+
+        processed = process_experimental_input(flatten_section_data(submitted))
+
+        assert processed[CONF_SUPPLY_ADVICE_SENSOR] is None
 
 
 class TestCollapsibleSections:

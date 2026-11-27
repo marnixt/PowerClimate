@@ -156,17 +156,26 @@ def build_fields(
     fields: tuple[tuple[str, Any], ...],
     *,
     required: bool = False,
+    clearable: bool = False,
 ) -> dict[Any, Any]:
-    """Build schema fields with defaults from the current configuration."""
+    """Build schema fields prefilled from the current configuration.
+
+    Home Assistant omits an emptied optional selector from the submitted data,
+    and a schema ``default`` would then put the old value back. Clearable
+    fields are therefore prefilled with a ``suggested_value`` instead, so a
+    missing key reaches the processor and means "cleared".
+    """
     field_type = vol.Required if required else vol.Optional
-    return {
-        (
-            field_type(key, default=defaults[key])
-            if defaults.get(key) is not None
-            else field_type(key)
-        ): schema_value
-        for key, schema_value in fields
-    }
+
+    def marker(key: str) -> Any:
+        value = defaults.get(key)
+        if value is None:
+            return field_type(key)
+        if clearable:
+            return field_type(key, description={"suggested_value": value})
+        return field_type(key, default=value)
+
+    return {marker(key): schema_value for key, schema_value in fields}
 
 
 def parse_offset_pair(
@@ -273,6 +282,7 @@ def build_global_schema(defaults: dict[str, Any]) -> vol.Schema:
     mirror_fields = build_fields(
         defaults,
         ((CONF_MIRROR_CLIMATE_ENTITIES, entity_selector("climate", multiple=True)),),
+        clearable=True,
     )
     return sectioned_schema(
         (("general", general_fields, False), ("mirrors", mirror_fields, True))
@@ -303,9 +313,8 @@ def process_global_input(
             deduped.append(entity_id)
         room_sensors = deduped
 
+    # An emptied selector is omitted from the submitted data: no mirrors.
     mirror_raw = user_input.get(CONF_MIRROR_CLIMATE_ENTITIES)
-    if mirror_raw is None and base:
-        mirror_raw = base.get(CONF_MIRROR_CLIMATE_ENTITIES)
     mirror_entities: list[str] = []
     if isinstance(mirror_raw, list):
         seen_mirror: set[str] = set()
@@ -357,10 +366,12 @@ def build_select_devices_schema(defaults: dict[str, Any]) -> vol.Schema:
     water_fields = build_fields(
         defaults,
         ((FIELD_WATER_CLIMATE, entity_selector("climate")),),
+        clearable=True,
     )
     air_fields = build_fields(
         defaults,
         ((FIELD_AIR_CLIMATES, entity_selector("climate", multiple=True)),),
+        clearable=True,
     )
 
     return sectioned_schema(
@@ -695,7 +706,11 @@ def validate_advanced_input(data: dict[str, Any]) -> dict[str, str]:
 def build_experimental_schema(defaults: dict[str, Any]) -> vol.Schema:
     """Build the schema for experimental options."""
     supply_control_fields = {
-        **build_fields(defaults, ((CONF_SUPPLY_ADVICE_SENSOR, entity_selector("sensor")),)),
+        **build_fields(
+            defaults,
+            ((CONF_SUPPLY_ADVICE_SENSOR, entity_selector("sensor")),),
+            clearable=True,
+        ),
         **number_fields(defaults, SUPPLY_PI_OPTIONS),
     }
     room_control_fields = {

@@ -292,17 +292,9 @@ class PowerClimateOptionsFlowHandler(_DeviceFlowMixin, config_entries.OptionsFlo
     def _select_devices_defaults(
         self, user_input: dict[str, Any] | None
     ) -> dict[str, Any]:
-        mirror_entities = (
-            self._entry_data.get(CONF_MIRROR_CLIMATE_ENTITIES)
-            or self._base.get(CONF_MIRROR_CLIMATE_ENTITIES)
-            or []
-        )
-        return select_devices_defaults(
-            self._base_water,
-            self._base_air,
-            user_input,
-            mirror_entities=mirror_entities,
-        )
+        # Only the stored devices: suggesting a mirror as the water heat pump
+        # would bring back a water device the user just removed.
+        return select_devices_defaults(self._base_water, self._base_air, user_input)
 
     def _existing_water_device(self) -> dict[str, Any] | None:
         if (
