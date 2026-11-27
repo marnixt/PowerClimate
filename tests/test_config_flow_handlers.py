@@ -43,6 +43,7 @@ from custom_components.powerclimate.const import (
     CONF_MAXIMUM_OVERSHOOT,
     CONF_MIRROR_CLIMATE_ENTITIES,
     CONF_ROOM_CONTROL,
+    CONF_ROOM_CONTROL_POWER_LIMIT_W,
     CONF_ROOM_CONTROL_TI_MINUTES,
     CONF_ROOM_SENSORS,
     CONF_SUPPLY_ADVICE_SENSOR,
@@ -457,6 +458,24 @@ class TestWaterDeviceOptions:
         assert errors == {}
         assert device[CONF_ROOM_CONTROL] is False
         assert device[CONF_ROOM_CONTROL_TI_MINUTES] == DEFAULT_ROOM_CONTROL_TI_MINUTES_AIR
+
+    def test_air_power_limit_is_stored_and_can_be_cleared(self):
+        stored = {CONF_ENERGY_SENSOR: "sensor.hp2_power", CONF_ROOM_CONTROL_POWER_LIMIT_W: 2400}
+        schema = build_air_device_schema(air_device_defaults(stored, None))
+        sections = {
+            "energy": {CONF_ENERGY_SENSOR: "sensor.hp2_power"},
+            "heating": {},
+            "cooling": {},
+        }
+
+        kept = schema({**sections, "control": {CONF_ROOM_CONTROL_POWER_LIMIT_W: 2400}})
+        device, _ = process_air_device_input(flatten_section_data(kept), "climate.hp2", set())
+        assert device[CONF_ROOM_CONTROL_POWER_LIMIT_W] == 2400
+
+        # An emptied field is left out of the submitted data: no limit.
+        cleared = schema({**sections, "control": {}})
+        device, _ = process_air_device_input(flatten_section_data(cleared), "climate.hp2", set())
+        assert device[CONF_ROOM_CONTROL_POWER_LIMIT_W] is None
 
     def test_device_defaults_fall_back_for_unset_values(self):
         """A stored None falls back to the role default; stored values are kept."""

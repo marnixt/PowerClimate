@@ -20,6 +20,7 @@ from custom_components.powerclimate.const import (
     CONF_MAX_SETPOINT_OVERRIDE,
     CONF_MIN_SETPOINT_OVERRIDE,
     CONF_MIRROR_CLIMATE_ENTITIES,
+    CONF_ROOM_CONTROL_POWER_LIMIT_W,
     CONF_SUPPLY_ADVICE_SENSOR,
     CONF_SUPPLY_PI_KP,
     CONF_SUPPLY_PI_MIN_POWER_W,
@@ -343,3 +344,14 @@ class TestToDict:
             data={CONF_DEVICES: [{}, {}]}
         )
         assert accessor.to_dict()["device_count"] == 2
+
+
+def test_room_control_power_limit_is_none_when_unset_or_zero() -> None:
+    accessor = _make_accessor()
+
+    assert accessor.device_room_control_power_limit_w({}) is None
+    assert accessor.device_room_control_power_limit_w({CONF_ROOM_CONTROL_POWER_LIMIT_W: 0}) is None
+    assert (
+        accessor.device_room_control_power_limit_w({CONF_ROOM_CONTROL_POWER_LIMIT_W: 2400})
+        == 2400.0
+    )

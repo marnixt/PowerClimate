@@ -29,6 +29,8 @@ def _setpoint(
     assist_running: bool = False,
     overshoot: bool = False,
     approaching: bool = False,
+    power: float | None = None,
+    power_limit_w: float | None = None,
     ti_minutes: float = 30.0,
 ) -> float | None:
     """Return the setpoint the correction leads to (water heat pump by default)."""
@@ -42,6 +44,8 @@ def _setpoint(
         assist_running=assist_running,
         overshoot=overshoot,
         approaching=approaching,
+        power=power,
+        power_limit_w=power_limit_w,
         now=at,
     )
     if correction is None or current_temp is None:
@@ -251,3 +255,80 @@ def test_near_target_keeps_a_negative_integral() -> None:
     )
 
     assert controller.summary["room_pi_i"] == pytest.approx(pulled)
+
+
+def _power_run(controller, start, minutes, power, **kwargs):
+    """Update once a minute at the given power, 0.5 °C below target, limit 2400 W."""
+    return _run(
+        controller,
+        start,
+        minutes,
+        room=21.0,
+        target=21.5,
+        current_temp=21.0,
+        power=power,
+        power_limit_w=2400.0,
+        **AIR,
+        **kwargs,
+    )
+
+
+def test_integral_stops_growing_at_the_power_limit() -> None:
+    """At its maximum power a higher setpoint gives no extra heat."""
+    controller = _controller()
+    _setpoint(controller, room=21.0, target=21.5, current_temp=21.0, **AIR)
+    at = _power_run(controller, T0, 5, power=1500.0)
+    before = controller.summary["room_pi_i"]
+
+    # Two minutes after the power first reads at the limit, it counts.
+    at = _power_run(controller, at, 3, power=2530.0)
+    assert controller.summary["room_pi_power_limited"] is True
+    held = controller.summary["room_pi_i"]
+    assert held > before
+
+    _power_run(controller, at, 30, power=2530.0)
+    assert controller.summary["room_pi_i"] == held
+    assert controller.summary["room_pi_integrating"] is False
+    assert controller.at_limit is True
+
+
+def test_a_short_power_peak_does_not_stop_the_integral() -> None:
+    controller = _controller()
+    _setpoint(controller, room=21.0, target=21.5, current_temp=21.0, **AIR)
+    at = _power_run(controller, T0, 1, power=2530.0)
+    at = _power_run(controller, at, 1, power=1800.0)
+    _power_run(controller, at, 1, power=2530.0)
+
+    assert controller.summary["room_pi_power_limited"] is False
+    assert controller.summary["room_pi_integrating"] is True
+
+
+def test_integral_still_shrinks_at_the_power_limit() -> None:
+    """Above target the push may unwind, whatever the power."""
+    controller = _controller()
+    _setpoint(controller, room=21.2, target=21.5, current_temp=21.2, **AIR)
+    at = _run(controller, T0, 30, room=21.2, target=21.5, current_temp=21.2, **AIR)
+    built_up = controller.summary["room_pi_i"]
+
+    _run(
+        controller,
+        at,
+        10,
+        room=21.6,
+        target=21.5,
+        current_temp=21.6,
+        power=2530.0,
+        power_limit_w=2400.0,
+        **AIR,
+    )
+
+    assert controller.summary["room_pi_power_limited"] is True
+    assert controller.summary["room_pi_i"] < built_up
+
+
+def test_no_power_limit_without_a_limit() -> None:
+    controller = _controller()
+    _setpoint(controller, room=21.0, target=21.5, current_temp=21.0, **AIR)
+    _run(controller, T0, 10, room=21.0, target=21.5, current_temp=21.0, power=2530.0, **AIR)
+
+    assert controller.summary["room_pi_power_limited"] is False

@@ -249,6 +249,13 @@ Air heat pumps only:
   it at full power past the target. The *ETA below the off-threshold*
   condition does not count for such a pump; it still turns off on the other
   off conditions.
+- **Power limit** (optional): the power at which the pump delivers all it
+  can, as its power sensor reads it. Once the power has stayed at or above it
+  for 2 minutes, the integral stops growing: a higher setpoint gives no extra
+  heat, and the push would only have to unwind once the room reaches the
+  target. It may still shrink, and the room error still passes on. Set it
+  just below what the pump draws flat out (for example 2400 W for a pump that
+  levels off at 2.5 kW); a quieter fan mode lowers that maximum.
 - The minimal rules stay: an assist runs minimal when the room is at target or
   its off timer runs, and comfort only replaces the setpoint mode.
 - When the pump runs minimal or is off, its integral starts afresh once it
@@ -263,11 +270,13 @@ pump, or leave room control off for that heat pump.
 
 Turn it on per heat pump under **Configure → Edit setup**, in the **Control
 behavior** section of the heat pump's page (**Room control (Comfort preset)**
-and **Room control integral time**). It is off for new heat pumps. The
+and **Room control integral time**, plus **Room control power limit** for an
+air heat pump). It is off for new heat pumps. The
 `comfort` preset appears once a heat pump has it on. Each heat pump has an
 **HPx Room Correction** sensor with the correction (setpoint minus device
 temperature), and the error, the P and I parts, whether the room is near
-target and whether the heat pump is at its limit as attributes, so you can
+target, whether the power is at its limit and whether the heat pump is at its
+limit as attributes, so you can
 graph the controller.
 
 ## Advanced Options

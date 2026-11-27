@@ -33,6 +33,7 @@ def fake_config(**overrides) -> SimpleNamespace:
         "comfort_available": False,
         "device_room_control": lambda _device: False,
         "device_room_control_ti_minutes": lambda _device, _index: 30.0,
+        "device_room_control_power_limit_w": lambda _device: None,
         "is_water_device": lambda _device, _index: False,
         "assist_water_temp_threshold": 40.0,
         "assist_off_eta_threshold_minutes": 15.0,
@@ -1036,6 +1037,29 @@ def test_air_room_control_ignores_the_supply_temperature() -> None:
     summary = entity._rooms["climate.air1"].summary
     assert summary["room_pi_supply_hot"] is False
     assert summary["room_pi_at_limit"] is False
+
+
+def test_only_an_air_heat_pump_gets_its_power_limit() -> None:
+    """The water heat pump has the supply rule; the power limit is for air."""
+    for water, expected in ((False, 2400.0), (True, None)):
+        entity = _make_room_entity(water=water)
+        entity._config.device_room_control_power_limit_w = lambda _device: 2400.0
+        controller = MagicMock()
+        controller.correction.return_value = 0.0
+        entity._rooms["climate.hp1"] = controller
+
+        entity._calculate_mode_target(
+            MODE_COMFORT,
+            current_temp=21.9,
+            device={CONF_CLIMATE_ENTITY: "climate.hp1"},
+            index=0,
+            current_power=2530.0,
+            room_control=True,
+        )
+
+        kwargs = controller.correction.call_args.kwargs
+        assert kwargs["power"] == 2530.0
+        assert kwargs["power_limit_w"] == expected
 
 
 def test_each_heat_pump_has_its_own_room_controller() -> None:

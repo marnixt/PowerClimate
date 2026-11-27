@@ -258,6 +258,14 @@ Alleen voor luchtwarmtepompen:
   opbouwde, zou hem anders op vol vermogen voorbij het doel houden. De
   conditie *ETA onder de uit-drempel* telt voor zo'n pomp niet; de andere
   uit-condities wel.
+- **Vermogensgrens** (optioneel): het vermogen waarbij de pomp levert wat hij
+  kan, zoals zijn vermogenssensor het meet. Blijft het vermogen 2 minuten op
+  of boven die grens, dan groeit de integraal niet verder: een hoger setpoint
+  geeft geen extra warmte, en de opgebouwde duw zou later alleen weer moeten
+  afbouwen. Afbouwen kan wel, en de kamerafwijking blijft doorwerken. Zet hem
+  net onder wat de pomp op vol vermogen trekt (bijvoorbeeld 2400 W voor een
+  pomp die bij 2,5 kW afvlakt); een stillere ventilatorstand verlaagt dat
+  maximum.
 - De regels voor minimaal blijven: een assist draait minimaal als de kamer op
   het doel is of zijn uit-timer loopt, en comfort vervangt alleen de
   setpoint-modus.
@@ -274,12 +282,13 @@ kamerregeling voor die warmtepomp uit.
 
 Zet het per warmtepomp aan onder **Configureren → Instellingen wijzigen**, in de
 sectie **Regelgedrag** van de pagina van de warmtepomp (**Kamerregeling
-(Comfort-preset)** en **Integratietijd kamerregeling**). Bij nieuwe
+(Comfort-preset)** en **Integratietijd kamerregeling**, en voor een
+luchtwarmtepomp **Vermogensgrens kamerregeling**). Bij nieuwe
 warmtepompen staat het uit. De preset `comfort` verschijnt zodra een
 warmtepomp het aan heeft. Elke warmtepomp heeft een sensor **HPx
 kamercorrectie** met de correctie (setpoint min apparaattemperatuur), en de
-afwijking, het P- en I-deel, of de kamer bijna op doel is en of de
-warmtepomp aan zijn grens zit als attributen, zodat je de regelaar in een grafiek kunt volgen.
+afwijking, het P- en I-deel, of de kamer bijna op doel is, of het vermogen
+aan zijn grens zit en of de warmtepomp aan zijn grens zit als attributen, zodat je de regelaar in een grafiek kunt volgen.
 
 ## Geavanceerde opties
 

@@ -85,6 +85,7 @@ def build_room_pi_summary(
     supply_hot: bool = False,
     assist_running: bool = False,
     approaching: bool = False,
+    power_limited: bool = False,
     at_limit: bool = False,
 ) -> dict[str, Any]:
     """Build diagnostics for one heat pump's room control.
@@ -99,6 +100,8 @@ def build_room_pi_summary(
             the integral does not shrink).
         approaching: True when the room reaches the target soon (assist
             pump; the integral is dropped and does not grow).
+        power_limited: True when the power has stayed at the power limit
+            (air heat pump; the integral does not grow).
         at_limit: True when the heat pump cannot push harder.
     """
 
@@ -116,6 +119,7 @@ def build_room_pi_summary(
         "room_pi_supply_hot": supply_hot if active else None,
         "room_pi_assist_running": assist_running if active else None,
         "room_pi_approaching": approaching if active else None,
+        "room_pi_power_limited": power_limited if active else None,
         "room_pi_at_limit": at_limit if active else None,
     }
 

@@ -941,6 +941,12 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
                         assist_running=assist_running,
                         overshoot=self._water_overshoot(),
                         approaching=approaching,
+                        power=current_power,
+                        power_limit_w=(
+                            None
+                            if is_water
+                            else self._config.device_room_control_power_limit_w(device)
+                        ),
                         now=datetime.now(UTC),
                     )
                 )

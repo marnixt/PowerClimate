@@ -29,6 +29,7 @@ from .const import (
     CONF_MIN_SETPOINT_OVERRIDE,
     CONF_MIRROR_CLIMATE_ENTITIES,
     CONF_ROOM_CONTROL,
+    CONF_ROOM_CONTROL_POWER_LIMIT_W,
     CONF_ROOM_CONTROL_TI_MINUTES,
     CONF_ROOM_SENSORS,
     CONF_SUPPLY_ADVICE_SENSOR,
@@ -91,6 +92,19 @@ def ti_minutes_selector() -> Any:
     return selector(
         {"number": {"min": 5, "max": 240, "step": 1, "unit_of_measurement": "min"}}
     )
+
+
+def power_limit_selector() -> Any:
+    """Create a selector for the power at which an air heat pump is at its maximum."""
+    return selector(
+        {"number": {"min": 0, "max": 20000, "step": 50, "unit_of_measurement": "W"}}
+    )
+
+
+def room_control_power_limit_input(user_input: dict[str, Any]) -> float | None:
+    """Return the submitted power limit; empty or 0 means no limit."""
+    value = safe_float(user_input.get(CONF_ROOM_CONTROL_POWER_LIMIT_W))
+    return value if value is not None and value > 0 else None
 
 
 def room_control_fields() -> tuple[tuple[str, Any], ...]:
@@ -467,6 +481,7 @@ AIR_DEVICE_DEFAULTS: dict[str, Any] = {
     CONF_ALLOW_ON_OFF_CONTROL: False,
     CONF_ROOM_CONTROL: False,
     CONF_ROOM_CONTROL_TI_MINUTES: DEFAULT_ROOM_CONTROL_TI_MINUTES_AIR,
+    CONF_ROOM_CONTROL_POWER_LIMIT_W: None,
 }
 
 
@@ -603,10 +618,17 @@ def build_air_device_schema(defaults: dict[str, Any]) -> vol.Schema:
             (CONF_UPPER_SETPOINT_OFFSET_COOLING, upper_offset_selector()),
         ),
     )
-    control_fields = build_fields(
-        defaults,
-        ((CONF_ALLOW_ON_OFF_CONTROL, bool), *room_control_fields()),
-    )
+    control_fields = {
+        **build_fields(
+            defaults,
+            ((CONF_ALLOW_ON_OFF_CONTROL, bool), *room_control_fields()),
+        ),
+        **build_fields(
+            defaults,
+            ((CONF_ROOM_CONTROL_POWER_LIMIT_W, power_limit_selector()),),
+            clearable=True,
+        ),
+    }
 
     return sectioned_schema(
         (
@@ -669,6 +691,7 @@ def process_air_device_input(
         CONF_LOWER_SETPOINT_OFFSET_COOLING: lower_c,
         CONF_UPPER_SETPOINT_OFFSET_COOLING: upper_c,
         **room_control_input(user_input, DEFAULT_ROOM_CONTROL_TI_MINUTES_AIR),
+        CONF_ROOM_CONTROL_POWER_LIMIT_W: room_control_power_limit_input(user_input),
     }
 
     return device, {}

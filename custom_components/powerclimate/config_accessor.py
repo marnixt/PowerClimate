@@ -25,6 +25,7 @@ from .const import (
     CONF_MIN_SETPOINT_OVERRIDE,
     CONF_MIRROR_CLIMATE_ENTITIES,
     CONF_ROOM_CONTROL,
+    CONF_ROOM_CONTROL_POWER_LIMIT_W,
     CONF_ROOM_CONTROL_TI_MINUTES,
     CONF_ROOM_SENSORS,
     CONF_SUPPLY_ADVICE_SENSOR,
@@ -241,6 +242,11 @@ class ConfigAccessor:
         )
         value = safe_float(device.get(CONF_ROOM_CONTROL_TI_MINUTES))
         return value if value is not None and value > 0 else default
+
+    def device_room_control_power_limit_w(self, device: dict[str, Any]) -> float | None:
+        """Get the power at which a heat pump's room integral stops growing; None: no limit."""
+        value = safe_float(device.get(CONF_ROOM_CONTROL_POWER_LIMIT_W))
+        return value if value is not None and value > 0 else None
 
     @property
     def comfort_available(self) -> bool:

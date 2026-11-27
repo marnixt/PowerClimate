@@ -97,6 +97,12 @@ CONF_ROOM_CONTROL_TI_MINUTES = "room_control_ti_minutes"
 # heat pump with floor heating.
 DEFAULT_ROOM_CONTROL_TI_MINUTES_WATER = 30.0
 DEFAULT_ROOM_CONTROL_TI_MINUTES_AIR = 15.0
+# Air heat pump power (W) at which it delivers all it can: a higher setpoint
+# gives no extra heat, so the integral stops growing. Empty: no limit.
+CONF_ROOM_CONTROL_POWER_LIMIT_W = "room_control_power_limit_w"
+# The power must stay at the limit this long before the integral stops, so a
+# short peak does not count.
+ROOM_CONTROL_POWER_LIMIT_HOLD_SECONDS = 120.0
 
 # Setpoint offset configuration
 # Floor = current_temp + lower_offset (lower is typically negative or zero)

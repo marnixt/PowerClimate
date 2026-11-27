@@ -24,6 +24,11 @@ For an assist pump the caller reports when the room reaches the target soon
 does not grow: what it built up during a long warm-up would otherwise keep the
 pump at full power past the target.
 
+An air heat pump can also have a power limit: the power at which it delivers
+all it can. Once its power has stayed at or above that limit for a short
+while, the integral stops growing, because a higher setpoint gives no extra
+heat; it would only have to unwind once the room reaches the target.
+
 Each heat pump that takes part has its own controller. Pure logic: the caller
 passes the readings and the current time, so the control can be tested
 without Home Assistant.
@@ -36,6 +41,7 @@ from typing import Any, Protocol
 
 from .const import (
     FLOAT_COMPARISON_EPSILON,
+    ROOM_CONTROL_POWER_LIMIT_HOLD_SECONDS,
     WATER_SETPOINT_DEADBAND,
 )
 from .mode_targets import SetpointLimits
@@ -60,8 +66,11 @@ class RoomController:
         self._tuning = tuning
         self._pi = PIController()
         self._held_target: float | None = None
+        # Since when the power has been at or above the power limit.
+        self._power_high_since: datetime | None = None
         # True when the heat pump cannot push harder (setpoint at its upper
-        # offset, or supply at the threshold); None while not running.
+        # offset, supply at the threshold or power at the limit); None while
+        # not running.
         self.at_limit: bool | None = None
         # Diagnostics of the last update; inactive until the controller runs.
         self.summary: dict[str, Any] = build_room_pi_summary()
@@ -75,6 +84,7 @@ class RoomController:
         """Start the control afresh."""
         self._pi.reset()
         self._held_target = None
+        self._power_high_since = None
         self.at_limit = None
 
     def clear_summary(self) -> None:
@@ -94,6 +104,8 @@ class RoomController:
         assist_running: bool = False,
         overshoot: bool = False,
         approaching: bool = False,
+        power: float | None = None,
+        power_limit_w: float | None = None,
         now: datetime,
     ) -> float | None:
         """Return the correction (°C) on the device temperature.
@@ -113,11 +125,15 @@ class RoomController:
                 current rate (assist pump). The integral then lets go of its
                 push and does not grow, so the pump slows down before the
                 room gets there instead of overshooting.
+            power: The heat pump's power (W).
+            power_limit_w: Power at which the heat pump delivers all it can
+                (air heat pump); None for no limit.
             now: Current time.
 
         Returns None (normal setpoint logic) without a room temperature, a
         target or a device temperature; the controller then keeps its state.
         """
+        power_limited = self._update_power_limit(power, power_limit_w, now)
         if room is None or target is None or current_temp is None:
             return None
 
@@ -147,7 +163,7 @@ class RoomController:
             error,
             now,
             config,
-            allow_increase=not (supply_hot or approaching),
+            allow_increase=not (supply_hot or approaching or power_limited),
             allow_decrease=not assist_running,
         )
         correction = config.output_min if overshoot else result.output
@@ -166,7 +182,7 @@ class RoomController:
         else:
             self._held_target = target_setpoint
 
-        self.at_limit = supply_hot or (
+        self.at_limit = supply_hot or power_limited or (
             result.output >= config.output_max - FLOAT_COMPARISON_EPSILON
         )
         self.summary = build_room_pi_summary(
@@ -175,6 +191,19 @@ class RoomController:
             supply_hot=supply_hot,
             assist_running=assist_running,
             approaching=approaching,
+            power_limited=power_limited,
             at_limit=self.at_limit,
         )
         return correction
+
+    def _update_power_limit(
+        self, power: float | None, power_limit_w: float | None, now: datetime
+    ) -> bool:
+        """Return True once the power has stayed at or above the limit long enough."""
+        if power_limit_w is None or power is None or power < power_limit_w:
+            self._power_high_since = None
+            return False
+        if self._power_high_since is None:
+            self._power_high_since = now
+        elapsed = (now - self._power_high_since).total_seconds()
+        return elapsed >= ROOM_CONTROL_POWER_LIMIT_HOLD_SECONDS
