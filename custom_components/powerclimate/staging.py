@@ -10,11 +10,13 @@ from homeassistant.components.climate.const import HVACAction, HVACMode
 
 from .const import (
     MODE_BOOST,
+    MODE_COMFORT,
     MODE_MINIMAL,
     MODE_SETPOINT,
     MODE_SUPPLY_ADVICE,
     PRESET_AWAY,
     PRESET_BOOST,
+    PRESET_COMFORT,
     PRESET_SUPPLY_ADVICE,
 )
 from .utils import compute_eta_hours
@@ -70,14 +72,19 @@ def water_demand(room: float | None, target: float | None, cooling: bool) -> boo
     return room < target
 
 
-def water_mode(preset: str) -> str:
-    """Return the mode of the water heat pump while heating."""
+def water_mode(preset: str, room_control: bool = False) -> str:
+    """Return the mode of the water heat pump while heating.
+
+    room_control: the water heat pump takes part in the comfort preset.
+    """
     if preset == PRESET_BOOST:
         return MODE_BOOST
     if preset == PRESET_AWAY:
         return MODE_MINIMAL
     if preset == PRESET_SUPPLY_ADVICE:
         return MODE_SUPPLY_ADVICE
+    if preset == PRESET_COMFORT and room_control:
+        return MODE_COMFORT
     return MODE_SETPOINT
 
 
@@ -86,17 +93,21 @@ def assist_mode(
     at_target: bool,
     off_timer_seconds: float,
     automatic: bool,
+    room_control: bool = False,
 ) -> str:
     """Return the mode of a running assist pump.
 
     The supply advice is for the water heat pump; assists keep following
     room demand in that preset. An automatic pump (with on/off control) whose
-    off timer runs stays minimal until it turns off.
+    off timer runs stays minimal until it turns off. In the comfort preset a
+    pump that takes part (room_control) runs comfort instead of setpoint.
     """
     if preset == PRESET_BOOST:
         return MODE_BOOST
     if (automatic and off_timer_seconds > 0) or at_target:
         return MODE_MINIMAL
+    if preset == PRESET_COMFORT and room_control:
+        return MODE_COMFORT
     return MODE_SETPOINT
 
 

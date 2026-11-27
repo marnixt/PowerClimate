@@ -13,9 +13,11 @@ from custom_components.powerclimate.config_flow_handlers import (
     advanced_form_defaults,
     air_device_defaults,
     build_advanced_schema,
+    build_air_device_schema,
     build_experimental_schema,
     build_global_schema,
     build_select_devices_schema,
+    build_water_device_schema,
     entry_name_from_input,
     experimental_form_defaults,
     flatten_section_data,
@@ -40,8 +42,8 @@ from custom_components.powerclimate.const import (
     CONF_LOWER_SETPOINT_OFFSET_HEATING,
     CONF_MAXIMUM_OVERSHOOT,
     CONF_MIRROR_CLIMATE_ENTITIES,
-    CONF_ROOM_PI_ENABLED,
-    CONF_ROOM_PI_TI_MINUTES,
+    CONF_ROOM_CONTROL,
+    CONF_ROOM_CONTROL_TI_MINUTES,
     CONF_ROOM_SENSORS,
     CONF_SUPPLY_ADVICE_SENSOR,
     CONF_SUPPLY_PI_KP,
@@ -52,6 +54,8 @@ from custom_components.powerclimate.const import (
     DEFAULT_ENTRY_NAME,
     DEFAULT_LOWER_SETPOINT_OFFSET_ASSIST,
     DEFAULT_LOWER_SETPOINT_OFFSET_COOLING,
+    DEFAULT_ROOM_CONTROL_TI_MINUTES_AIR,
+    DEFAULT_ROOM_CONTROL_TI_MINUTES_WATER,
 )
 from custom_components.powerclimate.number_options import ADVANCED_OPTIONS, number_default
 
@@ -186,17 +190,11 @@ class TestExperimentalOptions:
         assert processed[CONF_SUPPLY_PI_TI_MINUTES] == 60
         assert processed[CONF_SUPPLY_PI_MIN_POWER_W] == 300
 
-    def test_room_control_defaults_off_and_is_stored(self):
-        """Room control is off until enabled; its integral time has a default."""
-        defaults = experimental_form_defaults({}, None)
-        assert defaults[CONF_ROOM_PI_ENABLED] is False
-        assert defaults[CONF_ROOM_PI_TI_MINUTES] == number_default(CONF_ROOM_PI_TI_MINUTES)
+    def test_experimental_has_no_room_control(self):
+        """Room control moved to each heat pump's control section."""
+        schema = build_experimental_schema(experimental_form_defaults({}, None))
 
-        processed = process_experimental_input(
-            {CONF_ROOM_PI_ENABLED: True, CONF_ROOM_PI_TI_MINUTES: 20}
-        )
-        assert processed[CONF_ROOM_PI_ENABLED] is True
-        assert processed[CONF_ROOM_PI_TI_MINUTES] == 20
+        assert set(schema.schema) == {"supply_control"}
 
     def test_experimental_schema_sections_flatten(self):
         """Nested experimental form data flattens to the processor contract."""
@@ -207,7 +205,6 @@ class TestExperimentalOptions:
                     CONF_SUPPLY_ADVICE_SENSOR: "sensor.supply_advice",
                     CONF_SUPPLY_PI_KP: 0.25,
                 },
-                "room_control": {},
             }
         )
 
@@ -295,7 +292,7 @@ class TestClearableFields:
             {CONF_SUPPLY_ADVICE_SENSOR: "sensor.supply_advice"}, None
         )
         submitted = build_experimental_schema(defaults)(
-            {"supply_control": {}, "room_control": {}}
+            {"supply_control": {}}
         )
 
         processed = process_experimental_input(flatten_section_data(submitted))
@@ -397,6 +394,69 @@ class TestWaterDeviceOptions:
         assert device is not None
         assert device[CONF_CLIMATE_ENTITY] == "climate.hp1"
         assert device[CONF_ALLOW_ON_OFF_CONTROL] is True
+
+    def test_room_control_defaults_off_with_role_integral_time(self):
+        """New heat pumps do not take part in comfort; Ti depends on the role."""
+        water = water_device_defaults(None, None)
+        air = air_device_defaults(None, None)
+
+        assert water[CONF_ROOM_CONTROL] is False
+        assert air[CONF_ROOM_CONTROL] is False
+        assert water[CONF_ROOM_CONTROL_TI_MINUTES] == DEFAULT_ROOM_CONTROL_TI_MINUTES_WATER
+        assert air[CONF_ROOM_CONTROL_TI_MINUTES] == DEFAULT_ROOM_CONTROL_TI_MINUTES_AIR
+
+    @pytest.mark.parametrize(
+        "build_schema, defaults, sections, processor, climate_entity",
+        [
+            (
+                build_water_device_schema,
+                water_device_defaults(None, None),
+                {
+                    "sensors": {
+                        CONF_ENERGY_SENSOR: "sensor.hp1_power",
+                        CONF_WATER_SENSOR: "sensor.hp1_water",
+                    },
+                },
+                process_water_device_input,
+                "climate.hp1",
+            ),
+            (
+                build_air_device_schema,
+                air_device_defaults(None, None),
+                {
+                    "energy": {CONF_ENERGY_SENSOR: "sensor.hp2_power"},
+                    "heating": {},
+                    "cooling": {},
+                },
+                process_air_device_input,
+                "climate.hp2",
+            ),
+        ],
+    )
+    def test_room_control_is_set_in_the_control_section(
+        self, build_schema, defaults, sections, processor, climate_entity
+    ):
+        submitted = build_schema(defaults)(
+            {
+                **sections,
+                "control": {CONF_ROOM_CONTROL: True, CONF_ROOM_CONTROL_TI_MINUTES: 20},
+            }
+        )
+
+        device, errors = processor(flatten_section_data(submitted), climate_entity, set())
+
+        assert errors == {}
+        assert device[CONF_ROOM_CONTROL] is True
+        assert device[CONF_ROOM_CONTROL_TI_MINUTES] == 20
+
+    def test_room_control_keeps_defaults_when_left_untouched(self):
+        device, errors = process_air_device_input(
+            {CONF_ENERGY_SENSOR: "sensor.hp2_power"}, "climate.hp2", set()
+        )
+
+        assert errors == {}
+        assert device[CONF_ROOM_CONTROL] is False
+        assert device[CONF_ROOM_CONTROL_TI_MINUTES] == DEFAULT_ROOM_CONTROL_TI_MINUTES_AIR
 
     def test_device_defaults_fall_back_for_unset_values(self):
         """A stored None falls back to the role default; stored values are kept."""

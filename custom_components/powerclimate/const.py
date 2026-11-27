@@ -52,6 +52,7 @@ MODE_BOOST = "boost"
 MODE_SETPOINT = "setpoint"
 MODE_MINIMAL = "minimal"
 MODE_SUPPLY_ADVICE = "supply_advice"
+MODE_COMFORT = "comfort"
 MODE_OFF = "off"
 
 # Preset modes of the climate entity
@@ -60,6 +61,7 @@ PRESET_BOOST = "boost"
 PRESET_AWAY = "away"
 PRESET_MAIN_ONLY = "main_only"
 PRESET_SUPPLY_ADVICE = "supply_advice"
+PRESET_COMFORT = "comfort"
 
 # Sensor with an advised supply temperature from any source (heating curve,
 # MPC, ...); enables the supply advice preset.
@@ -86,11 +88,15 @@ SUPPLY_SPIKE_MAX_SECONDS = 600.0
 # room control).
 WATER_SETPOINT_DEADBAND = 0.2
 
-# Room control of the water heat pump (experimental, setpoint mode, heating).
-# The water heat pump gets the room error PowerClimate measures, plus an
-# integral that grows while a shortage lasts.
-CONF_ROOM_PI_ENABLED = "room_pi_enabled"
-CONF_ROOM_PI_TI_MINUTES = "room_pi_ti_minutes"
+# Room control per heat pump (comfort preset, heating). A heat pump that takes
+# part gets the room error PowerClimate measures, plus an integral that grows
+# while a shortage lasts, relative to the temperature it measures itself.
+CONF_ROOM_CONTROL = "room_control"
+CONF_ROOM_CONTROL_TI_MINUTES = "room_control_ti_minutes"
+# Default integral times: an air heat pump responds much faster than a water
+# heat pump with floor heating.
+DEFAULT_ROOM_CONTROL_TI_MINUTES_WATER = 30.0
+DEFAULT_ROOM_CONTROL_TI_MINUTES_AIR = 15.0
 
 # Setpoint offset configuration
 # Floor = current_temp + lower_offset (lower is typically negative or zero)

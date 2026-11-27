@@ -18,7 +18,7 @@ Niet gelieerd aan Home Assistant.
 - **Offsets en grenzen per apparaat**: aparte onder- en bovenoffsets voor verwarmen en koelen per apparaat, plus een globaal minimum en maximum setpoint.
 - **Verwarmen en koelen**: luchtwarmtepompen die kunnen koelen doen mee in de koelmodus; de waterwarmtepomp doet niet mee met koelen.
 - **Assists handmatig of automatisch**: jij bepaalt wanneer assists draaien, of PowerClimate zet ze aan en uit met timers en bescherming tegen pendelen.
-- **Presets**: `none`, `boost`, `away`, `main only` (alleen de hoofdwarmtepomp) en `supply advice` (stuur de aanvoertemperatuur van de waterwarmtepomp naar een advieswaarde).
+- **Presets**: `none`, `boost`, `away`, `main only` (alleen de hoofdwarmtepomp) , `supply advice` (stuur de aanvoertemperatuur van de waterwarmtepomp naar een advieswaarde) en `comfort` (warmtepompen duwen harder zolang de kamer onder het doel blijft).
 - **Thermostaat-mirroring**: setpointwijzigingen op gekozen thermostaten worden naar PowerClimate gekopieerd.
 - **Diagnostiek**: een modussensor per warmtepomp, temperatuurverloop van ruimte en water, totaal vermogen en een diagnostiekdownload.
 - **Alleen standaard services**: PowerClimate stuurt je bestaande `climate.*` entities via Home Assistant.
@@ -68,8 +68,9 @@ Later wijzigen kan via de knop **Configureren** van de hub: setup en apparaten a
 | **away** | Minimaal (huidige temperatuur + onderoffset); het ruimtedoel zakt naar het minimum setpoint | Uitgezet als dat mag, anders minimaal; in de koelmodus stijgt het ruimtedoel naar het maximum setpoint |
 | **main only** | Zoals bij `none` | Alleen de hoofdwarmtepomp draait (de eerste luchtwarmtepomp als er geen waterwarmtepomp is); de andere worden uitgezet als dat mag, anders ongemoeid gelaten |
 | **supply advice** | Het setpoint wordt zo gestuurd dat de gemeten aanvoertemperatuur een adviessensor volgt | Zoals bij `none` |
+| **comfort** | Met kamerregeling: apparaattemperatuur + kamerafwijking + een integraal die groeit zolang de kamer onder het doel blijft; anders zoals bij `none` | Hetzelfde, per luchtwarmtepomp met kamerregeling; anders zoals bij `none` |
 
-De preset aanvoeradvies verschijnt zodra je onder **Configureren → Experimenteel** een aanvoeradviessensor instelt.
+De preset aanvoeradvies verschijnt zodra je onder **Configureren → Experimenteel** een aanvoeradviessensor instelt. De preset comfort verschijnt zodra een warmtepomp kamerregeling aan heeft (zijn pagina onder **Configureren → Instellingen wijzigen**).
 
 ## Sensoren
 
@@ -78,13 +79,13 @@ Elke hub is een apparaat met deze entities:
 | Entity | Beschrijving |
 |--------|--------------|
 | Climate | De virtuele thermostaat; de attributen bevatten de volledige systeemstatus (ruimte, ETA, status per warmtepomp, assist-timers, aanvoerregeling) |
-| HPx modus | Per warmtepomp: de modus waarin PowerClimate hem laat draaien (`off`, `minimal`, `setpoint`, `boost`, `supply_advice`), met zijn status als attributen |
+| HPx modus | Per warmtepomp: de modus waarin PowerClimate hem laat draaien (`off`, `minimal`, `setpoint`, `boost`, `supply_advice`, `comfort`), met zijn status als attributen |
 | Temperatuurverloop | Verandering van de ruimtetemperatuur (°C/u) |
 | Waterverloop | Verandering van de aanvoerwatertemperatuur (°C/u) |
 | Totaal vermogen | Som van de ingestelde vermogenssensoren |
 | Doeltemperatuur | Het ruimtedoel van PowerClimate als sensor |
 | Aanvoercorrectie | Setpointcorrectie van de aanvoertemperatuurregeling |
-| Kamercorrectie | Setpointcorrectie van de kamerregeling van de waterwarmtepomp (experimenteel) |
+| HPx kamercorrectie | Per warmtepomp: setpointcorrectie van zijn kamerregeling (preset comfort) |
 
 ![De entities van een PowerClimate-hub.](docs/images/device-entities.png)
 

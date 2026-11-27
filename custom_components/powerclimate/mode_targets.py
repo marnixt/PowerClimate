@@ -13,6 +13,7 @@ from dataclasses import dataclass
 
 from .const import (
     MODE_BOOST,
+    MODE_COMFORT,
     MODE_MINIMAL,
     MODE_SETPOINT,
     MODE_SUPPLY_ADVICE,
@@ -55,7 +56,7 @@ def calculate_mode_target(
             temperature that steers the supply temperature towards the
             advice (supply advice mode, heating).
         room_correction: Returns the correction (°C) on the device
-            temperature from the room control (setpoint mode, heating).
+            temperature from the room control (comfort mode, heating).
     """
     min_sp = limits.min_setpoint
     max_sp = limits.max_setpoint
@@ -76,7 +77,7 @@ def calculate_mode_target(
         if correction is not None:
             return round(max(min_sp, min(current_temp + correction, max_sp)), 1)
 
-    if mode == MODE_SETPOINT and not is_cooling and room_correction is not None:
+    if mode == MODE_COMFORT and not is_cooling and room_correction is not None:
         # Room control: pass on the room error PowerClimate measures, plus
         # the integral, relative to the temperature the device measures.
         correction = room_correction()
@@ -96,8 +97,9 @@ def calculate_mode_target(
         target = current_temp + (upper_offset if is_cooling else lower_offset)
         return clamp_setpoint(target, current_temp, lower_offset, upper_offset, min_sp, max_sp)
 
-    if mode in (MODE_SETPOINT, MODE_SUPPLY_ADVICE):
-        # Supply advice falls back to the room target without an advice.
+    if mode in (MODE_SETPOINT, MODE_SUPPLY_ADVICE, MODE_COMFORT):
+        # Supply advice and comfort fall back to the room target without an
+        # advice or a room correction (and comfort when cooling).
         return clamp_setpoint(
             target_temperature, current_temp, lower_offset, upper_offset, min_sp, max_sp
         )

@@ -45,8 +45,8 @@ Kopieer de map `custom_components/powerclimate/` naar `config/custom_components/
    ![Water- en luchtwarmtepompen kiezen.](images/config-select-devices.png)
 
 5. Stel elke warmtepomp op een eigen pagina in:
-   - **Waterwarmtepomp**: vermogenssensor, water- (aanvoer)temperatuursensor, verwarmingsoffsets, en of PowerClimate hem aan en uit mag zetten.
-   - **Luchtwarmtepompen**: vermogenssensor, offsets voor verwarmen en koelen, en of PowerClimate hem aan en uit mag zetten.
+   - **Waterwarmtepomp**: vermogenssensor, water- (aanvoer)temperatuursensor, verwarmingsoffsets, of PowerClimate hem aan en uit mag zetten, en [kamerregeling](#kamerregeling-preset-comfort).
+   - **Luchtwarmtepompen**: vermogenssensor, offsets voor verwarmen en koelen, of PowerClimate hem aan en uit mag zetten, en [kamerregeling](#kamerregeling-preset-comfort).
 
    ![Een luchtwarmtepomp instellen.](images/config-air-device.png)
 
@@ -97,7 +97,7 @@ wijzigen** (naam, ruimtesensoren, gemirrorde thermostaten en apparaten),
   - **Aan-condities**:
     1. **ETA boven de aan-drempel** (standaard 60 minuten): de ruimte doet er langer over om het doel te halen.
     2. **Water op of boven de waterdrempel** (standaard 40 °C): de waterwarmtepomp draait warm. Dit gebruikt de gemiddelde watertemperatuur, zodat een korte piek (bijvoorbeeld een ketel die via dezelfde leiding warm water maakt) de assists niet aanzet.
-    3. **Stilstand onder het doel**: temperatuurverloop ≤ 0 en de ruimte zit meer dan het stilstandverschil (0,5 °C) onder het doel. Met [kamerregeling](#kamerregeling-experimenteel) pas als de waterwarmtepomp niet harder kan.
+    3. **Stilstand onder het doel**: temperatuurverloop ≤ 0 en de ruimte zit meer dan het stilstandverschil (0,5 °C) onder het doel. Als de [kamerregeling](#kamerregeling-preset-comfort) van de waterwarmtepomp draait, pas als de waterwarmtepomp niet harder kan.
   - **Uit-condities**:
     1. **ETA onder de uit-drempel** (standaard 15 minuten).
     2. **Stilstand op het doel**: temperatuurverloop ≤ 0 en de ruimte zit binnen het stilstandverschil van het doel.
@@ -121,10 +121,12 @@ wijzigen** (naam, ruimtesensoren, gemirrorde thermostaten en apparaten),
 | **away** | Minimaal; het ruimtedoel zakt naar het minimum setpoint | Uitgezet (met aan/uit-controle), anders minimaal; bij koelen stijgt het ruimtedoel naar het maximum setpoint |
 | **main only** | Zoals bij `none` | Alleen de hoofdwarmtepomp draait, zoals bij `none`; de andere worden uitgezet (met aan/uit-controle) en nooit aangezet, anders ongemoeid gelaten |
 | **supply advice** | Stuurt de aanvoertemperatuur naar het advies van de aanvoeradviessensor door het kamersetpoint binnen de verwarmingsoffsets te verschuiven (zie hieronder); valt zonder advies terug op normale setpoint-logica | Normale assist-logica op basis van de warmtevraag |
+| **comfort** | Met kamerregeling aan: [kamerregeling](#kamerregeling-preset-comfort) in plaats van setpoint volgen; anders zoals bij `none` | Hetzelfde per luchtwarmtepomp met kamerregeling aan (regels voor minimaal ongewijzigd); anders zoals bij `none` |
 
 - **Main only** laat PowerClimate met één warmtepomp werken: de waterwarmtepomp, of de eerste luchtwarmtepomp als er geen waterwarmtepomp is. Met een waterwarmtepomp als hoofd koelt main only niet.
 - **Supply advice** verschijnt zodra er onder **Configureren → Experimenteel** een aanvoeradviessensor is ingesteld; zie [Adviesbronnen](#adviesbronnen).
-- Van **away** naar `none`, `main only` of `supply advice` gaan zet het vorige doel terug.
+- **Comfort** verschijnt zodra een warmtepomp kamerregeling aan heeft. In de koelmodus gedraagt hij zich als `none`.
+- Van **away** naar `none`, `main only`, `supply advice` of `comfort` gaan zet het vorige doel terug.
 
 ### Regellogica aanvoeradvies
 
@@ -207,39 +209,52 @@ aanvoertemperatuur in °C werkt:
   ontbreekt. Gebruik een buitensensor die niet opwarmt door een draaiende
   buitenunit.
 
-### Kamerregeling (experimenteel)
+### Kamerregeling (preset comfort)
 
-Zonder kamerregeling krijgt de waterwarmtepomp het kamerdoel als setpoint, en
+Zonder kamerregeling krijgt een warmtepomp het kamerdoel als setpoint, en
 bepaalt zijn eigen thermostaat hoe hard hij werkt. Die thermostaat kan warmer
-meten dan de kamersensoren van PowerClimate, en een klein maar aanhoudend
-tekort geeft hem nauwelijks een afwijking om op te reageren, zodat een
-assist-pomp steeds bijspringt. Kamerregeling past het setpoint van de
-waterwarmtepomp aan in de presets `none` en `main only` (verwarmen):
+meten dan de kamersensoren van PowerClimate (de sensor van een airco zit hoog,
+bij de warme lucht), en een klein maar aanhoudend tekort geeft hem nauwelijks
+een afwijking om op te reageren: hij draait rustig terwijl de kamer onder het
+doel blijft. Kamerregeling past het setpoint aan van elke warmtepomp die
+meedoet, in de preset `comfort` (verwarmen):
 
 - **Setpoint**: apparaattemperatuur + (kamerdoel − kamertemperatuur) +
   integraal. Het eerste deel geeft de kamerafwijking die PowerClimate meet één
   op één door.
 - **Integraal**: groeit zolang de kamer onder het doel zit en krimpt zolang
   hij erboven zit, met de kamerafwijking per integratietijd (standaard 30
-  minuten). Een tekort van 0,3 °C voegt zo'n 0,6 °C per uur toe.
+  minuten voor de waterwarmtepomp, 15 minuten voor een luchtwarmtepomp). Een
+  tekort van 0,3 °C voegt bij 30 minuten zo'n 0,6 °C per uur toe.
 - **Grenzen**: de uitkomst blijft binnen de verwarmingsoffsets van het
-  waterapparaat en het globale minimum/maximum.
+  apparaat en het globale minimum/maximum. Staat het setpoint op de bovenste
+  offset, dan groeit de integraal niet verder.
+- **Doorschot**: boven doel + `Maximale doorschot` gaat het setpoint naar de
+  onderste offset.
+- **Start**: de integraal begint op nul, dus het eerste setpoint is de
+  apparaattemperatuur plus de kamerafwijking; de regelaars starten opnieuw bij
+  elke wissel van preset of HVAC-modus en na een herstart van Home Assistant.
+- **Dode zone**: het setpoint verandert pas bij een verschil van minstens
+  0,2 °C.
+
+Alleen voor de waterwarmtepomp:
+
 - **Aanvoer op de drempel**: zodra de gemiddelde aanvoertemperatuur de
   watertemperatuurdrempel haalt (Geavanceerde opties, standaard 40 °C), groeit
   de integraal niet verder.
 - **Assist-pompen verwarmen**: zolang een luchtwarmtepomp verwarmt, krimpt de
   integraal niet; een kamer boven het doel komt dan door de assist. Gaat de
   assist uit, dan houdt de waterwarmtepomp zijn duw vast.
-- **Doorschot**: boven doel + `Maximale doorschot` gaat het setpoint naar de
-  onderste offset.
 - **Stilstaande kamer**: de assist-conditie *stilstand onder het doel* wacht
   tot de waterwarmtepomp niet harder kan (setpoint op de bovenste offset, of
   aanvoer op de drempel). De ETA- en watertemperatuurcondities veranderen niet.
-- **Start**: de integraal begint op nul, dus het eerste setpoint is de
-  apparaattemperatuur plus de kamerafwijking; de regelaar start opnieuw bij
-  elke wissel van preset of HVAC-modus en na een herstart van Home Assistant.
-- **Dode zone**: het setpoint verandert pas bij een verschil van minstens
-  0,2 °C.
+
+Alleen voor luchtwarmtepompen:
+
+- De regels voor minimaal blijven: een assist draait minimaal als de kamer op
+  het doel is of zijn uit-timer loopt, en comfort vervangt alleen de
+  setpoint-modus. Zolang hij minimaal draait, staat de integraal stil.
+- Staat de pomp uit, dan begint zijn integraal opnieuw als hij weer aangaat.
 
 **Gebruik het met een thermostaat die niemand met de hand bedient.** Het
 setpoint dat de regeling stuurt, wijkt bewust af van het kamerdoel. Als
@@ -247,13 +262,16 @@ bewoners die thermostaat ook gebruiken (knoppen, app of schema) en hij is
 gespiegeld, zien ze dat setpoint, en kan de thermostaat zijn schema verlaten
 omdat hij de wijziging als handmatig ziet. Houd de thermostaat die bewoners
 gebruiken gescheiden van het apparaat dat de warmtepomp aanstuurt, of laat de
-kamerregeling uit.
+kamerregeling voor die warmtepomp uit.
 
-Zet het aan onder **Configureren → Experimenteel → Kamerregeling van de
-waterwarmtepomp**. De sensor **Kamercorrectie** toont de correctie (setpoint
-min apparaattemperatuur), met de afwijking, het P- en I-deel en of de
-waterwarmtepomp aan zijn grens zit als attributen, zodat je de regelaar in een
-grafiek kunt volgen.
+Zet het per warmtepomp aan onder **Configureren → Instellingen wijzigen**, in de
+sectie **Regelgedrag** van de pagina van de warmtepomp (**Kamerregeling
+(Comfort-preset)** en **Integratietijd kamerregeling**). Bij nieuwe
+warmtepompen staat het uit. De preset `comfort` verschijnt zodra een
+warmtepomp het aan heeft. Elke warmtepomp heeft een sensor **HPx
+kamercorrectie** met de correctie (setpoint min apparaattemperatuur), en de
+afwijking, het P- en I-deel en of de warmtepomp aan zijn grens zit als
+attributen, zodat je de regelaar in een grafiek kunt volgen.
 
 ## Geavanceerde opties
 
@@ -289,12 +307,7 @@ Onder **Configureren → Experimenteel**:
 | Integratietijd | 45 min | 5–240 min | Tijd waarin de integraal één proportionele stap toevoegt; langer is rustiger |
 | Minimaal compressorvermogen | 200 W | 0–2000 W | Onder dit vermogen van de waterwarmtepomp staat de integraal stil |
 
-- **Kamerregeling van de waterwarmtepomp** (presets `none` en `main only`, verwarmen); zie [Kamerregeling](#kamerregeling-experimenteel):
-
-| Optie | Standaard | Bereik | Beschrijving |
-|-------|-----------|--------|--------------|
-| Kamerregeling inschakelen | uit | | Geef de kamerafwijking door aan de waterwarmtepomp en verhoog zijn setpoint zolang een tekort aanhoudt |
-| Integratietijd | 30 min | 5–240 min | Tijd waarin de integraal de kamerafwijking nog eens toevoegt; korter duwt harder |
+Kamerregeling staat nu op de pagina van elke warmtepomp; zie [Kamerregeling](#kamerregeling-preset-comfort).
 
 ## Standaard-offsets van apparaten
 
@@ -318,17 +331,17 @@ aanvoerregeling) als attributen.
 
 | Entity | Beschrijving |
 |--------|--------------|
-| **HPx modus** | Per warmtepomp: de modus waarin PowerClimate hem laat draaien (`off`, `minimal`, `setpoint`, `boost`, `supply_advice`), met zijn status als attributen: temperaturen, verloop, ETA, vermogen en, voor assists, de actieve conditie, timers en wat een schakeling blokkeert |
+| **HPx modus** | Per warmtepomp: de modus waarin PowerClimate hem laat draaien (`off`, `minimal`, `setpoint`, `boost`, `supply_advice`, `comfort`), met zijn status als attributen: temperaturen, verloop, ETA, vermogen en, voor assists, de actieve conditie, timers en wat een schakeling blokkeert |
 | Temperatuurverloop | Verandering van de ruimtetemperatuur (°C/u) |
 | Waterverloop | Verandering van de aanvoerwatertemperatuur (°C/u) |
 | Totaal vermogen | Som van de ingestelde vermogenssensoren |
 | Doeltemperatuur | Het ruimtedoel van PowerClimate, voor integraties die alleen een sensor accepteren (geen diagnostische entity) |
 | Aanvoercorrectie | Setpointcorrectie van de aanvoertemperatuurregeling, met de toestand als attributen |
-| Kamercorrectie | Setpointcorrectie van de kamerregeling van de waterwarmtepomp (setpoint min apparaattemperatuur), met de toestand als attributen |
+| **HPx kamercorrectie** | Per warmtepomp: setpointcorrectie van zijn kamerregeling (setpoint min apparaattemperatuur), met de toestand als attributen; leeg buiten de preset comfort of als de warmtepomp niet meedoet |
 
 ![De entities van een PowerClimate-hub.](images/device-entities.png)
 
-Er wordt een modussensor aangemaakt voor elke ingestelde warmtepomp. Het
+Er wordt een modussensor en een kamercorrectiesensor aangemaakt voor elke ingestelde warmtepomp. Het
 temperatuurverloop gebruikt de helling tussen het oudste en nieuwste meetpunt
 binnen een venster van 15 minuten, zoals de Derivative-helper van Home
 Assistant.

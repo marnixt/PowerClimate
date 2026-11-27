@@ -24,8 +24,8 @@ from .const import (
     CONF_MAXIMUM_OVERSHOOT,
     CONF_MIN_SETPOINT_OVERRIDE,
     CONF_MIRROR_CLIMATE_ENTITIES,
-    CONF_ROOM_PI_ENABLED,
-    CONF_ROOM_PI_TI_MINUTES,
+    CONF_ROOM_CONTROL,
+    CONF_ROOM_CONTROL_TI_MINUTES,
     CONF_ROOM_SENSORS,
     CONF_SUPPLY_ADVICE_SENSOR,
     CONF_SUPPLY_PI_KP,
@@ -36,6 +36,8 @@ from .const import (
     DEFAULT_LOWER_SETPOINT_OFFSET_ASSIST,
     DEFAULT_LOWER_SETPOINT_OFFSET_COOLING,
     DEFAULT_LOWER_SETPOINT_OFFSET_HP1,
+    DEFAULT_ROOM_CONTROL_TI_MINUTES_AIR,
+    DEFAULT_ROOM_CONTROL_TI_MINUTES_WATER,
     DEFAULT_UPPER_SETPOINT_OFFSET_ASSIST,
     DEFAULT_UPPER_SETPOINT_OFFSET_COOLING,
     DEFAULT_UPPER_SETPOINT_OFFSET_HP1,
@@ -44,7 +46,7 @@ from .const import (
 )
 from .helpers import merged_entry_data
 from .number_options import NUMBER_OPTIONS
-from .utils import parse_device_offset
+from .utils import parse_device_offset, safe_float
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
@@ -118,16 +120,6 @@ class ConfigAccessor:
     def supply_pi_min_power_w(self) -> float:
         """Get the water heat pump power below which the integral is frozen."""
         return self._number(CONF_SUPPLY_PI_MIN_POWER_W)
-
-    @property
-    def room_pi_enabled(self) -> bool:
-        """Check if the room control of the water heat pump is enabled."""
-        return bool(self._get_config().get(CONF_ROOM_PI_ENABLED, False))
-
-    @property
-    def room_pi_ti_minutes(self) -> float:
-        """Get the room controller's integral time in minutes."""
-        return self._number(CONF_ROOM_PI_TI_MINUTES)
 
     @property
     def mirror_thermostats(self) -> list[str]:
@@ -236,6 +228,29 @@ class ConfigAccessor:
             if self.is_air_device(device, index)
         ]
 
+    def device_room_control(self, device: dict[str, Any]) -> bool:
+        """Check if a heat pump takes part in the room control (comfort preset)."""
+        return bool(device.get(CONF_ROOM_CONTROL, False))
+
+    def device_room_control_ti_minutes(self, device: dict[str, Any], index: int) -> float:
+        """Get a heat pump's room control integral time in minutes."""
+        default = (
+            DEFAULT_ROOM_CONTROL_TI_MINUTES_WATER
+            if self.is_water_device(device, index)
+            else DEFAULT_ROOM_CONTROL_TI_MINUTES_AIR
+        )
+        value = safe_float(device.get(CONF_ROOM_CONTROL_TI_MINUTES))
+        return value if value is not None and value > 0 else default
+
+    @property
+    def comfort_available(self) -> bool:
+        """Check if the comfort preset is available: a heat pump takes part."""
+        return any(
+            self.device_room_control(device)
+            for index, device in enumerate(self.devices)
+            if self.get_device_role(device, index) is not None
+        )
+
     def get_device_lower_offset(self, device: dict[str, Any], index: int) -> float:
         """Get lower setpoint offset for a device (heating mode)."""
         return self._get_device_heating_offset(device, index, "lower")
@@ -297,7 +312,7 @@ class ConfigAccessor:
             **{key: self._number(key) for key in NUMBER_OPTIONS},
             "supply_advice_enabled": self.supply_advice_enabled,
             "supply_advice_sensor": self.supply_advice_sensor,
-            "room_pi_enabled": self.room_pi_enabled,
+            "comfort_available": self.comfort_available,
             "mirror_thermostats": self.mirror_thermostats,
             "device_count": len(self.devices),
         }

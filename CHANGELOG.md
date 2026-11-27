@@ -2,6 +2,18 @@
 
 This file consolidates release notes and highlights useful for HACS and users.
 
+## Unreleased
+
+**Added**
+- **Comfort preset with room control per heat pump**: the room control that was an experimental option for the water heat pump now works for every heat pump, air heat pumps included, and runs in a new `comfort` preset. Each heat pump has **Room control (Comfort preset)** and **Room control integral time** in its Control behavior section (off for new heat pumps; integral time 30 minutes for the water heat pump, 15 for an air heat pump). In comfort a heat pump that takes part gets device temperature + room error + an integral that grows while the room stays below target, within its heating offsets. The water heat pump keeps its extra rules (supply threshold, assist heating, stalled-room condition); an air heat pump keeps the minimal rules and starts its integral afresh each time it turns on. Heating only; in cool mode comfort behaves like `none`. The preset appears once a heat pump has room control on.
+- **Room correction per heat pump**: an **HPx Room Correction** sensor per heat pump replaces the single Room Correction sensor, with the same attributes. The HPx Mode sensor reports `comfort`.
+
+**Removed**
+- **Room control under Experimental**: the `room_pi_enabled` and `room_pi_ti_minutes` options and the Room Correction sensor are gone. There is no migration: turn room control on again on the heat pump's page and choose the comfort preset. The climate entity no longer carries `room_pi_*` attributes; they are on the per-heat-pump sensors.
+
+**Fixed**
+- **Optional fields can be cleared**: in the options flow the water heat pump, the last air heat pump, the mirrored thermostats and the supply advice sensor could not be removed, because an emptied field got the stored value back. The options flow also no longer suggests the first mirrored thermostat as water heat pump.
+
 ## 0.9.0-alpha.4 — 2026-10-26
 
 **Summary**

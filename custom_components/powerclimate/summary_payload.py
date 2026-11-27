@@ -86,17 +86,17 @@ def build_room_pi_summary(
     assist_running: bool = False,
     at_limit: bool = False,
 ) -> dict[str, Any]:
-    """Build diagnostics for the water heat pump's room control.
+    """Build diagnostics for one heat pump's room control.
 
     Args:
         result: Outcome of the last controller update; None while the
             controller is not running.
         correction: Correction applied to the device temperature.
         supply_hot: True when the supply has reached the assist water
-            threshold (the integral does not grow).
-        assist_running: True while an assist pump heats (the integral
-            does not shrink).
-        at_limit: True when the water heat pump cannot push harder.
+            threshold (water heat pump; the integral does not grow).
+        assist_running: True while an assist pump heats (water heat pump;
+            the integral does not shrink).
+        at_limit: True when the heat pump cannot push harder.
     """
 
     def rounded(value: float | None) -> float | None:
@@ -126,6 +126,7 @@ def build_hp_status(
     assist_modes: Mapping[str, str],
     hp_modes: Mapping[str, str],
     assist_status: Callable[[str], dict[str, Any]],
+    room_status: Callable[[str], dict[str, Any] | None] = lambda _entity_id: None,
 ) -> list[dict[str, Any]]:
     """Build the per-heat-pump status list.
 
@@ -138,6 +139,8 @@ def build_hp_status(
         assist_modes: Assist mode per air heat pump.
         hp_modes: PowerClimate mode per heat pump.
         assist_status: Returns assist timer info for an air heat pump.
+        room_status: Returns a heat pump's room control diagnostics, or
+            None without a controller.
     """
     status: list[dict[str, Any]] = []
 
@@ -177,6 +180,7 @@ def build_hp_status(
                 derivative,
             ),
             "energy": safe_float(payload.get("energy")),
+            "room_control": room_status(entity_id) or build_room_pi_summary(),
         }
 
         if not is_water:

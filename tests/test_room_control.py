@@ -1,4 +1,4 @@
-"""Tests for the room control of the water heat pump (experimental)."""
+"""Tests for the room control of a heat pump (comfort preset)."""
 
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
@@ -14,10 +14,8 @@ LIMITS = SetpointLimits(16.0, 30.0, -0.3, 1.5)
 
 
 def _controller() -> RoomController:
-    """Return a controller with a 30 minute integral time and a 40 °C threshold."""
-    return RoomController(
-        SimpleNamespace(room_pi_ti_minutes=30.0, assist_water_temp_threshold=40.0)
-    )
+    """Return a controller with a 40 °C assist water threshold."""
+    return RoomController(SimpleNamespace(assist_water_temp_threshold=40.0))
 
 
 def _setpoint(
@@ -30,13 +28,15 @@ def _setpoint(
     water_filtered: float | None = 30.0,
     assist_running: bool = False,
     overshoot: bool = False,
+    ti_minutes: float = 30.0,
 ) -> float | None:
-    """Return the water heat pump setpoint the correction leads to."""
+    """Return the setpoint the correction leads to (water heat pump by default)."""
     correction = controller.correction(
         room=room,
         target=target,
         limits=LIMITS,
         current_temp=current_temp,
+        ti_minutes=ti_minutes,
         water_filtered=water_filtered,
         assist_running=assist_running,
         overshoot=overshoot,
@@ -183,3 +183,16 @@ def test_reset_and_clear_summary() -> None:
 
     controller.reset()
     assert controller.initialized is False
+
+
+def test_air_heat_pump_without_supply_keeps_integrating() -> None:
+    """Without a supply temperature only the setpoint ceiling stops the integral."""
+    controller = _controller()
+    _setpoint(controller, water_filtered=None, ti_minutes=15.0)
+
+    _run(controller, T0, 15, water_filtered=None, ti_minutes=15.0)
+
+    # A 15 minute integral time adds the room error once in 15 minutes.
+    assert controller.summary["room_pi_i"] == pytest.approx(0.3, abs=0.01)
+    assert controller.summary["room_pi_supply_hot"] is False
+    assert controller.at_limit is False

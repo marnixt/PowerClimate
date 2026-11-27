@@ -60,12 +60,16 @@
             "data": {
               "lower_setpoint_offset_heating": "Lower setpoint offset — heating (°C)",
               "upper_setpoint_offset_heating": "Upper setpoint offset — heating (°C)",
-              "allow_on_off_control": "Allow PowerClimate to turn device on and off"
+              "allow_on_off_control": "Allow PowerClimate to turn device on and off",
+              "room_control": "Room control (Comfort preset)",
+              "room_control_ti_minutes": "Room control integral time"
             },
             "data_description": {
               "lower_setpoint_offset_heating": "Minimal-heat mode target = current temp + lower offset (typically negative).",
               "upper_setpoint_offset_heating": "Setpoint-heat mode ceiling = current temp + upper offset.",
-              "allow_on_off_control": "When enabled, PowerClimate can automatically turn this heat pump on or off based on system needs."
+              "allow_on_off_control": "When enabled, PowerClimate can automatically turn this heat pump on or off based on system needs.",
+              "room_control": "In the Comfort preset this heat pump gets the room error PowerClimate measures, relative to the temperature it measures itself, and its setpoint rises while a shortage lasts, within the heating offsets. The integral stops rising once the supply reaches the assist water temperature threshold and does not fall while an assist pump heats; a stalled room only turns an assist pump on once this heat pump cannot push harder. The Comfort preset appears once a heat pump has this on.",
+              "room_control_ti_minutes": "Time in which the integral adds the room error once more; shorter pushes harder, longer is calmer (default: 30 minutes)."
             }
           }
         }
@@ -105,10 +109,14 @@
           "control": {
             "name": "Control behavior",
             "data": {
-              "allow_on_off_control": "Allow PowerClimate to turn device on and off"
+              "allow_on_off_control": "Allow PowerClimate to turn device on and off",
+              "room_control": "Room control (Comfort preset)",
+              "room_control_ti_minutes": "Room control integral time"
             },
             "data_description": {
-              "allow_on_off_control": "When enabled, PowerClimate can automatically turn this heat pump on or off based on system needs."
+              "allow_on_off_control": "When enabled, PowerClimate can automatically turn this heat pump on or off based on system needs.",
+              "room_control": "In the Comfort preset this heat pump gets the room error PowerClimate measures, relative to the temperature it measures itself, and its setpoint rises while a shortage lasts, within the heating offsets. Heating only. The Comfort preset appears once a heat pump has this on.",
+              "room_control_ti_minutes": "Time in which the integral adds the room error once more; shorter pushes harder, longer is calmer (default: 15 minutes). The integral starts afresh each time the pump turns on."
             }
           }
         }
@@ -198,12 +206,16 @@
             "data": {
               "lower_setpoint_offset_heating": "Lower setpoint offset — heating (°C)",
               "upper_setpoint_offset_heating": "Upper setpoint offset — heating (°C)",
-              "allow_on_off_control": "Allow PowerClimate to turn device on and off"
+              "allow_on_off_control": "Allow PowerClimate to turn device on and off",
+              "room_control": "Room control (Comfort preset)",
+              "room_control_ti_minutes": "Room control integral time"
             },
             "data_description": {
               "lower_setpoint_offset_heating": "Minimal-heat mode target = current temp + lower offset (typically negative).",
               "upper_setpoint_offset_heating": "Setpoint-heat mode ceiling = current temp + upper offset.",
-              "allow_on_off_control": "When enabled, PowerClimate can automatically turn this heat pump on or off based on system needs."
+              "allow_on_off_control": "When enabled, PowerClimate can automatically turn this heat pump on or off based on system needs.",
+              "room_control": "In the Comfort preset this heat pump gets the room error PowerClimate measures, relative to the temperature it measures itself, and its setpoint rises while a shortage lasts, within the heating offsets. The integral stops rising once the supply reaches the assist water temperature threshold and does not fall while an assist pump heats; a stalled room only turns an assist pump on once this heat pump cannot push harder. The Comfort preset appears once a heat pump has this on.",
+              "room_control_ti_minutes": "Time in which the integral adds the room error once more; shorter pushes harder, longer is calmer (default: 30 minutes)."
             }
           }
         }
@@ -243,10 +255,14 @@
           "control": {
             "name": "Control behavior",
             "data": {
-              "allow_on_off_control": "Allow PowerClimate to turn device on and off"
+              "allow_on_off_control": "Allow PowerClimate to turn device on and off",
+              "room_control": "Room control (Comfort preset)",
+              "room_control_ti_minutes": "Room control integral time"
             },
             "data_description": {
-              "allow_on_off_control": "When enabled, PowerClimate can automatically turn this heat pump on or off based on system needs."
+              "allow_on_off_control": "When enabled, PowerClimate can automatically turn this heat pump on or off based on system needs.",
+              "room_control": "In the Comfort preset this heat pump gets the room error PowerClimate measures, relative to the temperature it measures itself, and its setpoint rises while a shortage lasts, within the heating offsets. Heating only. The Comfort preset appears once a heat pump has this on.",
+              "room_control_ti_minutes": "Time in which the integral adds the room error once more; shorter pushes harder, longer is calmer (default: 15 minutes). The integral starts afresh each time the pump turns on."
             }
           }
         }
@@ -309,17 +325,6 @@
               "supply_pi_ti_minutes": "Time in which the integral adds one proportional step; longer is slower and calmer (default: 45 minutes).",
               "supply_pi_min_power_w": "Below this water heat pump power the compressor counts as idle and the integral stops (default: 200 W)."
             }
-          },
-          "room_control": {
-            "name": "Room control of the water heat pump",
-            "data": {
-              "room_pi_enabled": "Enable room control",
-              "room_pi_ti_minutes": "Integral time"
-            },
-            "data_description": {
-              "room_pi_enabled": "Passes the room error PowerClimate measures on to the water heat pump and raises its setpoint while a shortage lasts, within the heating offsets. The integral stops rising once the supply reaches the assist water temperature threshold and does not fall while an assist pump heats. A stalled room only turns an assist pump on once the water heat pump cannot push harder.",
-              "room_pi_ti_minutes": "Time in which the integral adds the room error once more; shorter pushes harder, longer is calmer (default: 30 minutes)."
-            }
           }
         }
       }
@@ -345,7 +350,8 @@
               "boost": "Boost",
               "away": "Away",
               "main_only": "Main only",
-              "supply_advice": "Supply advice"
+              "supply_advice": "Supply advice",
+              "comfort": "Comfort"
             }
           }
         }
@@ -368,7 +374,8 @@
           "minimal": "Minimal",
           "setpoint": "Setpoint",
           "boost": "Boost",
-          "supply_advice": "Supply advice"
+          "supply_advice": "Supply advice",
+          "comfort": "Comfort"
         }
       },
       "target_temperature": {
@@ -378,7 +385,7 @@
         "name": "Supply Correction"
       },
       "room_correction": {
-        "name": "Room Correction"
+        "name": "{label} Room Correction"
       }
     }
   }

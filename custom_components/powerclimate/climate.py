@@ -41,10 +41,11 @@ from .const import (
     DEFAULT_TARGET_TEMPERATURE,
     DOMAIN,
     MODE_BOOST,
+    MODE_COMFORT,
     MODE_OFF,
-    MODE_SETPOINT,
     PRESET_AWAY,
     PRESET_BOOST,
+    PRESET_COMFORT,
     PRESET_MAIN_ONLY,
     PRESET_NONE,
     PRESET_SUPPLY_ADVICE,
@@ -140,8 +141,8 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
         )
         # Steers the water heat pump's supply temperature in the supply advice preset.
         self._supply = SupplyController(self._config)
-        # Passes the room error on to the water heat pump (experimental).
-        self._room = RoomController(self._config)
+        # Room control per heat pump in the comfort preset (entity_id -> controller).
+        self._rooms: dict[str, RoomController] = {}
         self._commands = DeviceCommander(
             hass, lambda: self.hvac_mode == HVACMode.OFF
         )
@@ -167,6 +168,8 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
         modes = [PRESET_NONE, PRESET_BOOST, PRESET_AWAY, PRESET_MAIN_ONLY]
         if self._config.supply_advice_enabled:
             modes.append(PRESET_SUPPLY_ADVICE)
+        if self._config.comfort_available:
+            modes.append(PRESET_COMFORT)
         return modes
 
     @property
@@ -285,7 +288,7 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
             return
         if hvac_mode != self._attr_hvac_mode:
             self._supply.reset()
-            self._room.reset()
+            self._rooms.clear()
         self._attr_hvac_mode = hvac_mode
         if self._attr_preset_mode != PRESET_NONE:
             self._attr_preset_mode = PRESET_NONE
@@ -302,7 +305,7 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
         if preset_mode != self._attr_preset_mode:
             # Start the supply and room control afresh in the new preset.
             self._supply.reset()
-            self._room.reset()
+            self._rooms.clear()
 
         if preset_mode == PRESET_BOOST:
             await self._enter_boost_mode()
@@ -341,7 +344,7 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
         await self._apply_away_mode()
 
     async def _enter_staged_preset(self, preset_mode: str) -> None:
-        """Enter none, main only or supply advice; the staging logic runs these."""
+        """Enter none, main only, supply advice or comfort; staging runs these."""
         if self._attr_preset_mode == preset_mode:
             return
 
@@ -364,7 +367,8 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
         self._mirror_entities = set(self._config.mirror_thermostats)
         # Filled again by the supply and room controllers when they run.
         self._supply.clear_summary()
-        self._room.clear_summary()
+        for controller in self._rooms.values():
+            controller.clear_summary()
         if self._attr_preset_mode == PRESET_BOOST:
             await self._apply_boost_mode()
             return
@@ -372,6 +376,8 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
             self._attr_preset_mode == PRESET_SUPPLY_ADVICE
             and not self._config.supply_advice_enabled
         ):
+            self._attr_preset_mode = PRESET_NONE
+        if self._attr_preset_mode == PRESET_COMFORT and not self._config.comfort_available:
             self._attr_preset_mode = PRESET_NONE
         if not devices:
             await self._handle_no_devices(device_payloads)
@@ -529,9 +535,11 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
             current_power = safe_float(payload.get("energy"))
             water_temp = safe_float(payload.get("water_temperature"))
 
-        hp_mode = staging.water_mode(self._attr_preset_mode)
+        hp_mode = staging.water_mode(
+            self._attr_preset_mode, self._config.device_room_control(device)
+        )
         self._hp_modes[entity_id] = hp_mode
-        room_control = self._config.room_pi_enabled and hp_mode == MODE_SETPOINT
+        room_control = hp_mode == MODE_COMFORT
 
         target = self._calculate_mode_target(
             hp_mode,
@@ -666,7 +674,7 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
                 room_derivative,
                 is_running,
                 hvac_mode=current_hvac_mode,
-                water_at_limit=self._room.at_limit,
+                water_at_limit=self._water_room_at_limit(),
             )
 
             # Handle ON/OFF control if enabled
@@ -675,10 +683,11 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
                     entity_id, is_running, device_payloads
                 )
 
-            # Skip if not running
+            # Skip if not running; room control starts afresh next time.
             if not is_running:
                 self._assist_modes[entity_id] = MODE_OFF
                 self._hp_modes[entity_id] = MODE_OFF
+                self._rooms.pop(entity_id, None)
                 continue
 
             # Determine mode and target
@@ -692,6 +701,9 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
                 room_at_target,
                 timer_state.off_timer_seconds,
                 bool(device.get(CONF_ALLOW_ON_OFF_CONTROL)),
+                room_control=(
+                    self._config.device_room_control(device) and not self._is_cooling()
+                ),
             )
             self._hp_modes[entity_id] = assist_mode
 
@@ -702,6 +714,7 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
                 assist_index,
                 current_power,
                 current_target,
+                room_control=assist_mode == MODE_COMFORT,
             )
 
             desired_devices.add(entity_id)
@@ -723,6 +736,30 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
             )
 
         return "air_hp_assist" if managed_any else None
+
+    def _room_controller(self, entity_id: str) -> RoomController:
+        """Return the room controller of a heat pump, creating it when needed."""
+        controller = self._rooms.get(entity_id)
+        if controller is None:
+            controller = RoomController(self._config)
+            self._rooms[entity_id] = controller
+        return controller
+
+    def _water_room_at_limit(self) -> bool | None:
+        """Return whether the water heat pump's room control can push no harder.
+
+        None when the water heat pump has no running room control.
+        """
+        water = self._config.get_water_device()
+        if not water:
+            return None
+        controller = self._rooms.get(water[0].get(CONF_CLIMATE_ENTITY) or "")
+        return controller.at_limit if controller else None
+
+    def _room_status(self, entity_id: str) -> dict[str, Any] | None:
+        """Return a heat pump's room control diagnostics, if it has a controller."""
+        controller = self._rooms.get(entity_id)
+        return controller.summary if controller else None
 
     def _main_entity_id(self) -> str | None:
         """Return the main heat pump: the water one, otherwise the first air one."""
@@ -836,10 +873,12 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
     ) -> float:
         """Calculate target temperature for a given mode; see calculate_mode_target.
 
-        room_control enables the room controller (water heat pump only);
-        assist_running tells it whether an assist pump heats.
+        room_control enables the device's room controller (comfort mode);
+        the supply temperature and assist_running only apply to the water
+        heat pump.
         """
         cooling = self._is_cooling()
+        is_water = self._config.is_water_device(device, index)
         if cooling:
             lower_offset = self._config.get_device_lower_offset_cooling(device, index)
             upper_offset = self._config.get_device_upper_offset_cooling(device, index)
@@ -872,18 +911,21 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
             ),
             room_correction=(
                 (
-                    lambda: self._room.correction(
+                    lambda: self._room_controller(device[CONF_CLIMATE_ENTITY]).correction(
                         room=self.current_temperature,
                         target=self._target_temperature,
                         limits=limits,
                         current_temp=current_temp,
-                        water_filtered=self._water_filtered(),
+                        ti_minutes=self._config.device_room_control_ti_minutes(
+                            device, index
+                        ),
+                        water_filtered=self._water_filtered() if is_water else None,
                         assist_running=assist_running,
                         overshoot=self._water_overshoot(),
                         now=datetime.now(UTC),
                     )
                 )
-                if room_control
+                if room_control and device.get(CONF_CLIMATE_ENTITY)
                 else None
             ),
         )
@@ -1128,6 +1170,7 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
             assist_modes=self._assist_modes,
             hp_modes=self._hp_modes,
             assist_status=self._assist_controller.get_hp_status_info,
+            room_status=self._room_status,
         )
         advised_temp, raw_state = self._read_supply_advice()
 
@@ -1155,7 +1198,6 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
                 self._config.supply_advice_sensor, advised_temp, raw_state
             ),
             **self._supply.summary,
-            **self._room.summary,
         }
 
         self._summary_payload = payload

@@ -5,6 +5,7 @@ from homeassistant.components.climate.const import HVACAction, HVACMode
 from custom_components.powerclimate import staging
 from custom_components.powerclimate.const import (
     MODE_BOOST,
+    MODE_COMFORT,
     MODE_MINIMAL,
     MODE_SETPOINT,
     MODE_SUPPLY_ADVICE,
@@ -65,6 +66,21 @@ def test_water_mode_per_preset() -> None:
     assert staging.water_mode("boost") == MODE_BOOST
     assert staging.water_mode("away") == MODE_MINIMAL
     assert staging.water_mode("supply_advice") == MODE_SUPPLY_ADVICE
+
+
+def test_water_mode_comfort_only_when_taking_part() -> None:
+    assert staging.water_mode("comfort", room_control=True) == MODE_COMFORT
+    assert staging.water_mode("comfort", room_control=False) == MODE_SETPOINT
+    assert staging.water_mode("none", room_control=True) == MODE_SETPOINT
+
+
+def test_assist_mode_comfort() -> None:
+    """Comfort replaces setpoint; the minimal rules stay."""
+    assert staging.assist_mode("comfort", False, 0.0, False, room_control=True) == MODE_COMFORT
+    assert staging.assist_mode("comfort", False, 0.0, False) == MODE_SETPOINT
+    assert staging.assist_mode("comfort", True, 0.0, False, room_control=True) == MODE_MINIMAL
+    assert staging.assist_mode("comfort", False, 30.0, True, room_control=True) == MODE_MINIMAL
+    assert staging.assist_mode("none", False, 0.0, False, room_control=True) == MODE_SETPOINT
 
 
 def test_assist_follows_room_demand_in_supply_advice_preset() -> None:

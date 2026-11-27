@@ -11,27 +11,37 @@ from custom_components.powerclimate.const import (
     CONF_ALLOW_ON_OFF_CONTROL,
     CONF_CLIMATE_ENTITY,
     MODE_BOOST,
+    MODE_COMFORT,
     MODE_OFF,
     MODE_SETPOINT,
     MODE_SUPPLY_ADVICE,
 )
-from custom_components.powerclimate.room_control import RoomController
 from custom_components.powerclimate.supply_control import SupplyController
 
 
 def make_entity() -> PowerClimateClimate:
     """Create a bare PowerClimateClimate instance for method-level unit tests."""
     entity = PowerClimateClimate.__new__(PowerClimateClimate)
-    entity._room = RoomController(
-        SimpleNamespace(room_pi_ti_minutes=30.0, assist_water_temp_threshold=40.0)
-    )
+    entity._rooms = {}
     return entity
+
+
+def fake_config(**overrides) -> SimpleNamespace:
+    """Return a config accessor stand-in: no heat pump takes part in comfort."""
+    defaults = {
+        "comfort_available": False,
+        "device_room_control": lambda _device: False,
+        "device_room_control_ti_minutes": lambda _device, _index: 30.0,
+        "is_water_device": lambda _device, _index: False,
+        "assist_water_temp_threshold": 40.0,
+    }
+    return SimpleNamespace(**{**defaults, **overrides})
 
 
 def test_apply_away_mode_uses_air_device_roles() -> None:
     """Away mode should only force off configured air devices."""
     entity = make_entity()
-    entity._config = SimpleNamespace(
+    entity._config = fake_config(
         get_air_devices=lambda: [
             (
                 1,
@@ -63,7 +73,7 @@ def test_apply_away_mode_uses_air_device_roles() -> None:
 def test_turn_off_water_device_forces_off_when_powerclimate_is_off() -> None:
     """Turning PowerClimate off should explicitly switch HP1 off."""
     entity = make_entity()
-    entity._config = SimpleNamespace(
+    entity._config = fake_config(
         get_water_device=lambda: (
             {CONF_CLIMATE_ENTITY: "climate.hp1", CONF_ALLOW_ON_OFF_CONTROL: True},
             0,
@@ -87,7 +97,7 @@ def test_turn_off_water_device_forces_off_when_powerclimate_is_off() -> None:
 def test_turn_off_water_device_leaves_device_without_on_off_control() -> None:
     """Without on/off control the water device stays as the user set it."""
     entity = make_entity()
-    entity._config = SimpleNamespace(
+    entity._config = fake_config(
         get_water_device=lambda: (
             {CONF_CLIMATE_ENTITY: "climate.hp1", CONF_ALLOW_ON_OFF_CONTROL: False},
             0,
@@ -106,7 +116,7 @@ def test_turn_off_water_device_leaves_device_without_on_off_control() -> None:
 def test_async_set_preset_mode_accepts_legacy_case() -> None:
     """Preset setters should normalize legacy title-cased preset values."""
     entity = make_entity()
-    entity._config = SimpleNamespace(supply_advice_enabled=True, get_water_device=lambda: None)
+    entity._config = fake_config(supply_advice_enabled=True, get_water_device=lambda: None)
     entity._attr_preset_mode = "none"
     entity._supply = MagicMock()
     entity._enter_boost_mode = AsyncMock()
@@ -125,7 +135,7 @@ def test_async_set_preset_mode_accepts_legacy_case() -> None:
 def test_preset_modes_include_supply_advice_when_sensor_configured() -> None:
     """The supply advice preset is offered when an advice sensor is configured."""
     entity = make_entity()
-    entity._config = SimpleNamespace(supply_advice_enabled=True, get_water_device=lambda: None)
+    entity._config = fake_config(supply_advice_enabled=True, get_water_device=lambda: None)
 
     assert entity.preset_modes == ["none", "boost", "away", "main_only", "supply_advice"]
 
@@ -145,7 +155,7 @@ def _make_main_only_entity(
         (1, {CONF_CLIMATE_ENTITY: "climate.air1", CONF_ALLOW_ON_OFF_CONTROL: False}),
         (2, {CONF_CLIMATE_ENTITY: "climate.air2", CONF_ALLOW_ON_OFF_CONTROL: allow_on_off}),
     ]
-    entity._config = SimpleNamespace(
+    entity._config = fake_config(
         get_water_device=lambda: ({CONF_CLIMATE_ENTITY: "climate.hp1"}, 0) if water else None,
         get_air_devices=lambda: air_devices,
     )
@@ -247,7 +257,7 @@ def test_main_only_runs_first_air_pump_without_water() -> None:
 def test_set_preset_mode_ignores_removed_solar_preset() -> None:
     """The removed Solar preset is no longer accepted."""
     entity = make_entity()
-    entity._config = SimpleNamespace(supply_advice_enabled=True, get_water_device=lambda: None)
+    entity._config = fake_config(supply_advice_enabled=True, get_water_device=lambda: None)
     entity._enter_staged_preset = AsyncMock()
 
     asyncio.run(entity.async_set_preset_mode("solar"))
@@ -266,7 +276,7 @@ def _make_advice_entity(advice: float | None) -> PowerClimateClimate:
     entity._attr_hvac_mode = HVACMode.HEAT
     entity._attr_preset_mode = "supply_advice"
     entity._target_temperature = 21.4
-    entity._config = SimpleNamespace(
+    entity._config = fake_config(
         min_setpoint=16.0,
         max_setpoint=30.0,
         get_device_lower_offset=lambda _device, _index: -0.3,
@@ -316,7 +326,7 @@ def test_supply_advice_falls_back_to_room_target_without_advice() -> None:
 def test_preset_change_resets_supply_controller() -> None:
     """A new preset starts the supply-temperature control afresh."""
     entity = make_entity()
-    entity._config = SimpleNamespace(supply_advice_enabled=True, get_water_device=lambda: None)
+    entity._config = fake_config(supply_advice_enabled=True, get_water_device=lambda: None)
     entity._attr_preset_mode = "none"
     entity._supply = MagicMock()
     entity._enter_staged_preset = AsyncMock()
@@ -342,7 +352,7 @@ def test_hvac_mode_change_resets_supply_controller() -> None:
 def test_handle_water_overshoot_control_turns_off_after_timer() -> None:
     """Auto-controllable water device should turn off after sustained overshoot."""
     entity = make_entity()
-    entity._config = SimpleNamespace(assist_timer_seconds=300.0)
+    entity._config = fake_config(assist_timer_seconds=300.0)
     entity._water_overshoot_since = None
     entity._water_overshoot = MagicMock(side_effect=[True, True])
     entity._commands = MagicMock(ensure_mode=AsyncMock())
@@ -376,7 +386,7 @@ def test_handle_water_overshoot_control_turns_off_after_timer() -> None:
 def test_process_water_device_keeps_off_when_room_at_or_above_target() -> None:
     """Water device should stay off when room is at or above target (no demand)."""
     entity = make_entity()
-    entity._config = SimpleNamespace(
+    entity._config = fake_config(
         get_water_device=lambda: (
             {
                 CONF_CLIMATE_ENTITY: "climate.hp1",
@@ -421,7 +431,7 @@ def test_process_water_device_keeps_off_when_room_at_or_above_target() -> None:
 def test_process_water_device_turns_on_on_any_demand() -> None:
     """Water device should re-enable as soon as room is below target."""
     entity = make_entity()
-    entity._config = SimpleNamespace(
+    entity._config = fake_config(
         get_water_device=lambda: (
             {
                 CONF_CLIMATE_ENTITY: "climate.hp1",
@@ -429,7 +439,6 @@ def test_process_water_device_turns_on_on_any_demand() -> None:
             },
             0,
         ),
-        room_pi_enabled=False,
     )
     entity._target_temperature = 21.0
     entity._room_eta_hours = None  # ETA unknown – should not block
@@ -560,7 +569,7 @@ def test_process_water_device_turns_off_in_cool_mode() -> None:
     """Water device must be switched off in cooling mode (even when allowed on/off)."""
     entity = make_entity()
     entity._attr_hvac_mode = HVACMode.COOL
-    entity._config = SimpleNamespace(
+    entity._config = fake_config(
         get_water_device=lambda: (
             {
                 CONF_CLIMATE_ENTITY: "climate.hp1",
@@ -599,7 +608,7 @@ def test_enter_away_mode_in_cool_raises_target_to_max() -> None:
     entity._attr_preset_mode = "none"
     entity._target_temperature = 22.0
     entity._previous_target = None
-    entity._config = SimpleNamespace(
+    entity._config = fake_config(
         min_setpoint=16.0,
         max_setpoint=30.0,
         supply_advice_enabled=False,
@@ -632,7 +641,7 @@ def test_calculate_mode_target_boost_cooling_uses_lower_offset() -> None:
     entity = make_entity()
     entity._attr_hvac_mode = HVACMode.COOL
     entity._target_temperature = 22.0
-    entity._config = SimpleNamespace(
+    entity._config = fake_config(
         min_setpoint=16.0,
         max_setpoint=30.0,
         get_device_lower_offset_cooling=lambda _d, _i: -4.0,
@@ -655,7 +664,7 @@ def test_calculate_mode_target_boost_heating_uses_upper_offset() -> None:
     entity = make_entity()
     entity._attr_hvac_mode = HVACMode.HEAT
     entity._target_temperature = 22.0
-    entity._config = SimpleNamespace(
+    entity._config = fake_config(
         min_setpoint=16.0,
         max_setpoint=30.0,
         get_device_lower_offset=lambda _d, _i: -4.0,
@@ -881,7 +890,7 @@ def test_handle_assist_control_does_not_record_failed_turn_on() -> None:
 def test_calculate_mode_target_keeps_device_setpoint_without_temperature() -> None:
     """Without a device temperature the current device setpoint is kept."""
     entity = make_entity()
-    entity._config = SimpleNamespace(
+    entity._config = fake_config(
         min_setpoint=16.0,
         max_setpoint=30.0,
         get_device_lower_offset=lambda _d, _i: -2.0,
@@ -902,7 +911,7 @@ def test_assists_get_the_filtered_water_temperature() -> None:
     entity._attr_hvac_mode = HVACMode.HEAT
     entity._attr_preset_mode = "none"
     entity._target_temperature = 21.0
-    entity._config = SimpleNamespace(
+    entity._config = fake_config(
         devices=[{CONF_CLIMATE_ENTITY: "climate.hp1"}, {CONF_CLIMATE_ENTITY: "climate.ac"}],
         mirror_thermostats=[],
         supply_advice_enabled=False,
@@ -939,7 +948,7 @@ def test_summary_shows_measured_water_temperature_when_off() -> None:
     entity._hp_modes = {}
     entity._delta = None
     entity._room_eta_hours = None
-    entity._config = SimpleNamespace(
+    entity._config = fake_config(
         is_water_device=lambda _device, _index: True, supply_advice_sensor=None
     )
     entity._assist_controller = MagicMock()
@@ -956,52 +965,175 @@ def test_summary_shows_measured_water_temperature_when_off() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Room control of the water heat pump; see test_room_control.py
+# Room control per heat pump (comfort preset); see test_room_control.py
 # ---------------------------------------------------------------------------
 
 
-def _make_room_entity() -> PowerClimateClimate:
+def _make_room_entity(*, water: bool = True) -> PowerClimateClimate:
     """Return a heating entity whose room is 0.3 °C below its 22.0 °C target."""
     entity = make_entity()
     entity._attr_hvac_mode = HVACMode.HEAT
-    entity._attr_preset_mode = "none"
+    entity._attr_preset_mode = "comfort"
     entity._target_temperature = 22.0
-    entity._config = SimpleNamespace(
+    entity._config = fake_config(
         min_setpoint=16.0,
         max_setpoint=30.0,
         get_device_lower_offset=lambda _device, _index: -0.3,
         get_device_upper_offset=lambda _device, _index: 1.5,
         maximum_overshoot=0.5,
+        is_water_device=lambda _device, _index: water,
+        device_room_control_ti_minutes=lambda _device, _index: 30.0 if water else 15.0,
     )
     entity.coordinator = SimpleNamespace(
-        data={"room_temperature": 21.7, "water_temperature_filtered": 30.0}
+        data={"room_temperature": 21.7, "water_temperature_filtered": 45.0}
     )
     return entity
 
 
-def test_room_control_passes_room_error_to_water_heat_pump() -> None:
-    """The water setpoint is the device temperature plus the room error."""
+def _room_target(
+    entity: PowerClimateClimate,
+    mode: str = MODE_COMFORT,
+    entity_id: str = "climate.hp1",
+    *,
+    room_control: bool = True,
+) -> float:
+    return entity._calculate_mode_target(
+        mode,
+        current_temp=21.9,
+        device={CONF_CLIMATE_ENTITY: entity_id},
+        index=0,
+        current_target=None,
+        room_control=room_control,
+    )
+
+
+def test_room_control_passes_room_error_to_the_heat_pump() -> None:
+    """In comfort the setpoint is the device temperature plus the room error."""
     entity = _make_room_entity()
 
-    def water_target(room_control: bool) -> float:
-        return entity._calculate_mode_target(
-            MODE_SETPOINT,
-            current_temp=21.9,
-            device={CONF_CLIMATE_ENTITY: "climate.hp1"},
-            index=0,
-            current_target=None,
-            room_control=room_control,
-        )
+    assert _room_target(entity, MODE_SETPOINT, room_control=False) == 22.0
+    assert _room_target(entity) == 22.2
+    assert entity._rooms["climate.hp1"].summary["room_pi_active"] is True
 
-    assert water_target(False) == 22.0
-    assert water_target(True) == 22.2
-    assert entity._room.summary["room_pi_active"] is True
+
+def test_water_room_control_stops_at_a_hot_supply() -> None:
+    """The water heat pump's integral stops at the assist water threshold."""
+    entity = _make_room_entity(water=True)
+
+    _room_target(entity)
+
+    assert entity._rooms["climate.hp1"].summary["room_pi_supply_hot"] is True
+
+
+def test_air_room_control_ignores_the_supply_temperature() -> None:
+    """An air heat pump has no supply: a hot water loop does not stop its integral."""
+    entity = _make_room_entity(water=False)
+
+    _room_target(entity, entity_id="climate.air1")
+
+    summary = entity._rooms["climate.air1"].summary
+    assert summary["room_pi_supply_hot"] is False
+    assert summary["room_pi_at_limit"] is False
+
+
+def test_each_heat_pump_has_its_own_room_controller() -> None:
+    entity = _make_room_entity(water=False)
+
+    _room_target(entity, entity_id="climate.air1")
+    _room_target(entity, entity_id="climate.air2")
+
+    assert set(entity._rooms) == {"climate.air1", "climate.air2"}
+    assert entity._rooms["climate.air1"] is not entity._rooms["climate.air2"]
+    assert entity._room_status("climate.air1")["room_pi_active"] is True
+    assert entity._room_status("climate.unknown") is None
+
+
+def test_water_room_at_limit_comes_from_the_water_controller() -> None:
+    """Assists read whether the water heat pump's room control can push harder."""
+    entity = _make_room_entity()
+    entity._config.get_water_device = lambda: ({CONF_CLIMATE_ENTITY: "climate.hp1"}, 0)
+
+    assert entity._water_room_at_limit() is None  # no room control running
+    _room_target(entity)
+    assert entity._water_room_at_limit() is True  # supply at the threshold
+
+
+def test_preset_modes_include_comfort_when_a_heat_pump_takes_part() -> None:
+    entity = make_entity()
+    entity._config = fake_config(supply_advice_enabled=False, comfort_available=True)
+
+    assert entity.preset_modes == ["none", "boost", "away", "main_only", "comfort"]
+
+    entity._config = fake_config(supply_advice_enabled=False, comfort_available=False)
+    assert "comfort" not in entity.preset_modes
+
+
+def test_preset_change_resets_the_room_controllers() -> None:
+    """A new preset starts the room control afresh."""
+    entity = _make_room_entity()
+    _room_target(entity)
+    entity._config.supply_advice_enabled = False
+    entity._config.comfort_available = True
+    entity._attr_preset_mode = "none"
+    entity._supply = MagicMock()
+    entity._enter_staged_preset = AsyncMock()
+
+    asyncio.run(entity.async_set_preset_mode("comfort"))
+
+    assert entity._rooms == {}
+    entity._enter_staged_preset.assert_awaited_once_with("comfort")
+
+
+def _make_comfort_assists(**kwargs) -> PowerClimateClimate:
+    """Two air pumps without on/off control; only climate.air1 takes part."""
+    entity = _make_main_only_entity(water=False, allow_on_off=False, **kwargs)
+    entity._attr_preset_mode = "comfort"
+    entity._config.device_room_control = (
+        lambda device: device[CONF_CLIMATE_ENTITY] == "climate.air1"
+    )
+    return entity
+
+
+def _room_control_by_entity(entity: PowerClimateClimate) -> dict[str, bool]:
+    return {
+        call.args[2][CONF_CLIMATE_ENTITY]: call.kwargs["room_control"]
+        for call in entity._calculate_mode_target.call_args_list
+    }
+
+
+def test_assist_that_takes_part_runs_comfort() -> None:
+    entity = _make_comfort_assists()
+
+    _process_main_only(entity)
+
+    assert entity._hp_modes == {"climate.air1": MODE_COMFORT, "climate.air2": MODE_SETPOINT}
+    assert _room_control_by_entity(entity) == {"climate.air1": True, "climate.air2": False}
+
+
+def test_comfort_runs_setpoint_when_cooling() -> None:
+    entity = _make_comfort_assists()
+    entity._attr_hvac_mode = HVACMode.COOL
+
+    _process_main_only(entity)
+
+    assert entity._hp_modes["climate.air1"] == MODE_SETPOINT
+    assert _room_control_by_entity(entity)["climate.air1"] is False
+
+
+def test_assist_that_stops_loses_its_integral() -> None:
+    """A pump that is off starts its room control afresh when it comes back."""
+    entity = _make_comfort_assists(air2_mode="off")
+    entity._rooms["climate.air2"] = MagicMock()
+
+    _process_main_only(entity)
+
+    assert "climate.air2" not in entity._rooms
 
 
 def test_assist_heating_reads_air_heat_pump_modes() -> None:
     """Only an air heat pump in heat mode counts as a heating assist."""
     entity = make_entity()
-    entity._config = SimpleNamespace(
+    entity._config = fake_config(
         get_air_devices=lambda: [
             (1, {CONF_CLIMATE_ENTITY: "climate.air1"}),
             (2, {CONF_CLIMATE_ENTITY: "climate.air2"}),

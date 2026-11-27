@@ -36,10 +36,12 @@ from .const import (
 from .helpers import (
     merged_entry_data,
 )
-from .sensors.heat_pump import PowerClimateHeatPumpModeSensor
+from .sensors.heat_pump import (
+    PowerClimateHeatPumpModeSensor,
+    PowerClimateRoomCorrectionSensor,
+)
 from .sensors.measurements import (
     PowerClimateDerivativeSensor,
-    PowerClimateRoomCorrectionSensor,
     PowerClimateSupplyCorrectionSensor,
     PowerClimateTargetTemperatureSensor,
     PowerClimateTotalPowerSensor,
@@ -84,7 +86,6 @@ async def async_setup_entry(
         total_power_sensor,
         PowerClimateTargetTemperatureSensor(hass, entry),
         PowerClimateSupplyCorrectionSensor(hass, entry),
-        PowerClimateRoomCorrectionSensor(hass, entry),
     ]
 
     sensors.extend(_build_heat_pump_sensors(hass, entry))
@@ -97,10 +98,13 @@ def _build_heat_pump_sensors(
     entry: ConfigEntry,
 ) -> list[SensorEntity]:
     devices = merged_entry_data(entry).get(CONF_DEVICES, []) or []
-    return [
-        PowerClimateHeatPumpModeSensor(
-            hass, entry, role=f"hp{index + 1}", label=f"HP{index + 1}"
+    sensors: list[SensorEntity] = []
+    for index, device in enumerate(devices):
+        if not device or not device.get(CONF_CLIMATE_ENTITY):
+            continue
+        role, label = f"hp{index + 1}", f"HP{index + 1}"
+        sensors.append(PowerClimateHeatPumpModeSensor(hass, entry, role=role, label=label))
+        sensors.append(
+            PowerClimateRoomCorrectionSensor(hass, entry, role=role, label=label)
         )
-        for index, device in enumerate(devices)
-        if device and device.get(CONF_CLIMATE_ENTITY)
-    ]
+    return sensors

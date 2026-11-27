@@ -45,8 +45,8 @@ Copy the `custom_components/powerclimate/` folder into your Home Assistant `conf
    ![Selecting the water and air heat pumps.](images/config-select-devices.png)
 
 5. Configure each heat pump on its own page:
-   - **Water heat pump**: power sensor, water (supply) temperature sensor, heating offsets, and whether PowerClimate may turn it on and off.
-   - **Air heat pumps**: power sensor, heating and cooling offsets, and whether PowerClimate may turn it on and off.
+   - **Water heat pump**: power sensor, water (supply) temperature sensor, heating offsets, whether PowerClimate may turn it on and off, and [room control](#room-control-comfort-preset).
+   - **Air heat pumps**: power sensor, heating and cooling offsets, whether PowerClimate may turn it on and off, and [room control](#room-control-comfort-preset).
 
    ![Configuring an air heat pump.](images/config-air-device.png)
 
@@ -97,7 +97,7 @@ room sensors, mirrored thermostats and devices), **Advanced options** and
   - **On conditions**:
     1. **ETA above the on-threshold** (60 minutes by default): the room needs longer than that to reach the target.
     2. **Water at or above the water threshold** (40 °C by default): the water heat pump runs hot. This uses the smoothed water temperature, so a short spike (such as a boiler making hot water through the same pipe) does not turn assists on.
-    3. **Stalled below target**: room derivative ≤ 0 and the room is more than the stall delta (0.5 °C) below target. With [room control](#room-control-experimental) only once the water heat pump cannot push harder.
+    3. **Stalled below target**: room derivative ≤ 0 and the room is more than the stall delta (0.5 °C) below target. With the water heat pump's [room control](#room-control-comfort-preset) running, only once the water heat pump cannot push harder.
   - **Off conditions**:
     1. **ETA below the off-threshold** (15 minutes by default).
     2. **Stalled at target**: room derivative ≤ 0 and the room is within the stall delta of the target.
@@ -121,10 +121,12 @@ room sensors, mirrored thermostats and devices), **Advanced options** and
 | **away** | Minimal mode; the room target drops to the minimum setpoint | Turned off (with on/off control), otherwise minimal; in cool mode the room target rises to the maximum setpoint |
 | **main only** | As in `none` | Only the main heat pump runs, as in `none`; the others are turned off (with on/off control) and never turned on, otherwise left untouched |
 | **supply advice** | Steers the supply temperature towards the advice of the supply advice sensor by moving the room setpoint within the device's heating offsets (see below); without advice it falls back to normal setpoint logic | Normal assist logic based on room demand |
+| **comfort** | With room control on: [room control](#room-control-comfort-preset) instead of setpoint tracking; otherwise as in `none` | Same per air heat pump with room control on (minimal rules unchanged); otherwise as in `none` |
 
 - **Main only** runs PowerClimate with one heat pump: the water heat pump, or the first air heat pump when there is none. With a water heat pump as main, main only does not cool.
 - **Supply advice** appears once a supply advice sensor is configured under **Configure → Experimental**; see [Advice sources](#advice-sources).
-- Switching from **away** to `none`, `main only` or `supply advice` restores the previous target.
+- **Comfort** appears once a heat pump has room control on. In cool mode it behaves like `none`.
+- Switching from **away** to `none`, `main only`, `supply advice` or `comfort` restores the previous target.
 
 ### Supply Advice Control Logic
 
@@ -199,51 +201,66 @@ supply temperature in °C works:
   the preset falls back to normal setpoint logic when the outdoor sensor is
   missing. Use an outdoor sensor that is not warmed by a running outdoor unit.
 
-### Room Control (experimental)
+### Room Control (Comfort preset)
 
-Without room control the water heat pump gets the room target as its setpoint,
-and its own thermostat decides how hard it works. Its thermostat may read
-warmer than PowerClimate's room sensors, and a small but lasting shortage gives
-it hardly any error to act on, so an assist pump keeps stepping in. Room
-control changes the water heat pump's setpoint in the `none` and `main only`
-presets (heating):
+Without room control a heat pump gets the room target as its setpoint, and its
+own thermostat decides how hard it works. That thermostat may read warmer than
+PowerClimate's room sensors (an air conditioner's sensor sits high up, near the
+warm air), and a small but lasting shortage gives it hardly any error to act
+on: it runs slowly while the room stays below target. Room control changes the
+setpoint of each heat pump that takes part, in the `comfort` preset (heating):
 
 - **Setpoint**: device temperature + (room target − room temperature) +
   integral. The first part passes on the room error PowerClimate measures, one
   to one.
 - **Integral**: grows while the room is below target and shrinks while it is
-  above, by the room error once per integral time (default 30 minutes). A
-  shortage of 0.3 °C adds about 0.6 °C per hour.
-- **Limits**: the result stays within the water device's heating offsets and
-  the global min/max setpoint.
+  above, by the room error once per integral time (default 30 minutes for the
+  water heat pump, 15 minutes for an air heat pump). A shortage of 0.3 °C adds
+  about 0.6 °C per hour with 30 minutes.
+- **Limits**: the result stays within the device's heating offsets and the
+  global min/max setpoint. With the setpoint at the upper offset the integral
+  stops growing.
+- **Overshoot**: when the room is above target + `Maximum overshoot`, the
+  setpoint goes to the lower offset.
+- **Start**: the integral starts at zero, so the first setpoint is the device
+  temperature plus the room error; the controllers restart on every preset or
+  HVAC mode change and after a Home Assistant restart.
+- **Deadband**: the setpoint only moves when it changes by at least 0.2 °C.
+
+Water heat pump only:
+
 - **Supply at the threshold**: once the smoothed supply temperature reaches
   the water temperature threshold (Advanced options, default 40 °C), the
   integral stops growing.
 - **Assist pumps heating**: while an air heat pump heats, the integral does
   not shrink; a room above target is then the assist's doing. When the assist
   turns off, the water heat pump keeps its push.
-- **Overshoot**: when the room is above target + `Maximum overshoot`, the
-  setpoint goes to the lower offset.
 - **Stalled room**: the *stalled below target* assist condition waits until
   the water heat pump cannot push harder (setpoint at its upper offset, or
   supply at the threshold). The ETA and water temperature conditions are
   unchanged.
-- **Start**: the integral starts at zero, so the first setpoint is the device
-  temperature plus the room error; the controller restarts on every preset or
-  HVAC mode change and after a Home Assistant restart.
-- **Deadband**: the setpoint only moves when it changes by at least 0.2 °C.
+
+Air heat pumps only:
+
+- The minimal rules stay: an assist runs minimal when the room is at target or
+  its off timer runs, and comfort only replaces the setpoint mode. The integral
+  holds while it runs minimal.
+- When the pump is off, its integral starts afresh the next time it turns on.
 
 **Use it with a thermostat nobody sets by hand.** The setpoint it sends
 differs from the room target on purpose. If people also use that thermostat
 (its buttons, app or schedule) and it is mirrored, they see that setpoint, and
 the thermostat may leave its schedule because it counts the change as manual.
 Keep the thermostat people use separate from the device that drives the heat
-pump, or leave room control off.
+pump, or leave room control off for that heat pump.
 
-Enable it under **Configure → Experimental → Room control of the water heat
-pump**. The **Room Correction** sensor shows the correction (setpoint minus
-device temperature), with the error, the P and I parts and whether the water
-heat pump is at its limit as attributes, so you can graph the controller.
+Turn it on per heat pump under **Configure → Edit setup**, in the **Control
+behavior** section of the heat pump's page (**Room control (Comfort preset)**
+and **Room control integral time**). It is off for new heat pumps. The
+`comfort` preset appears once a heat pump has it on. Each heat pump has an
+**HPx Room Correction** sensor with the correction (setpoint minus device
+temperature), and the error, the P and I parts and whether the heat pump is at
+its limit as attributes, so you can graph the controller.
 
 ## Advanced Options
 
@@ -279,12 +296,7 @@ Under **Configure → Experimental**:
 | Integral time | 45 min | 5–240 min | Time in which the integral adds one proportional step; longer is calmer |
 | Minimum compressor power | 200 W | 0–2000 W | Below this water heat pump power the integral is frozen |
 
-- **Room control of the water heat pump** (`none` and `main only` presets, heating); see [Room Control](#room-control-experimental):
-
-| Option | Default | Range | Description |
-|--------|---------|-------|-------------|
-| Enable room control | off | | Pass the room error on to the water heat pump and raise its setpoint while a shortage lasts |
-| Integral time | 30 min | 5–240 min | Time in which the integral adds the room error once more; shorter pushes harder |
+Room control moved to each heat pump's page; see [Room Control](#room-control-comfort-preset).
 
 ## Device Offset Defaults
 
@@ -308,17 +320,17 @@ as attributes.
 
 | Entity | Description |
 |--------|-------------|
-| **HPx Mode** | Per heat pump: the mode PowerClimate runs it in (`off`, `minimal`, `setpoint`, `boost`, `supply_advice`), with its status as attributes: temperatures, derivatives, ETA, power and, for assists, the active condition, timers and what blocks a switch |
+| **HPx Mode** | Per heat pump: the mode PowerClimate runs it in (`off`, `minimal`, `setpoint`, `boost`, `supply_advice`, `comfort`), with its status as attributes: temperatures, derivatives, ETA, power and, for assists, the active condition, timers and what blocks a switch |
 | Temperature Derivative | Room temperature change (°C/h) |
 | Water Derivative | Supply water temperature change (°C/h) |
 | Total Power | Sum of the configured power sensors |
 | Target Temperature | PowerClimate's room target, for integrations that only accept a sensor (not a diagnostic entity) |
 | Supply Correction | Setpoint correction of the supply-temperature control, with its state as attributes |
-| Room Correction | Setpoint correction of the water heat pump's room control (setpoint minus device temperature), with its state as attributes |
+| **HPx Room Correction** | Per heat pump: setpoint correction of its room control (setpoint minus device temperature), with its state as attributes; empty outside the comfort preset or when the heat pump does not take part |
 
 ![The entities of a PowerClimate hub.](images/device-entities.png)
 
-A mode sensor is created for every configured heat pump. Derivatives use the
+A mode sensor and a room correction sensor are created for every configured heat pump. Derivatives use the
 slope between the oldest and newest sample within a 15-minute window, like
 Home Assistant's Derivative helper.
 

@@ -17,7 +17,7 @@ Not affiliated with Home Assistant.
 - **Per-device offsets and limits**: separate lower/upper offsets for heating and cooling per device, plus global minimum/maximum setpoints.
 - **Heating and cooling**: air heat pumps that can cool are used in cool mode; the water heat pump is left out of cooling.
 - **Manual or automatic assists**: you decide when assists run, or let PowerClimate switch them on and off with timers and anti-short-cycle protection.
-- **Presets**: `none`, `boost`, `away`, `main only` (only the main heat pump) and `supply advice` (steer the water heat pump's supply temperature towards an advised value).
+- **Presets**: `none`, `boost`, `away`, `main only` (only the main heat pump), `supply advice` (steer the water heat pump's supply temperature towards an advised value) and `comfort` (heat pumps push harder while the room stays below target).
 - **Thermostat mirroring**: setpoint changes on selected thermostats are copied to PowerClimate.
 - **Diagnostics**: a mode sensor per heat pump, room and water derivatives, total power and a diagnostics download.
 - **Standard services only**: PowerClimate controls your existing `climate.*` entities through Home Assistant.
@@ -48,7 +48,7 @@ Copy `custom_components/powerclimate/` into your Home Assistant `config/custom_c
 
    ![Selecting the water and air heat pumps.](docs/images/config-select-devices.png)
 
-5. Configure each heat pump on its own page: power sensor, water temperature sensor (water heat pump), heating and cooling offsets, and whether PowerClimate may turn it on and off.
+5. Configure each heat pump on its own page: power sensor, water temperature sensor (water heat pump), heating and cooling offsets, whether PowerClimate may turn it on and off, and whether it takes part in room control (the `comfort` preset).
 
    ![Configuring an air heat pump.](docs/images/config-air-device.png)
 
@@ -67,8 +67,9 @@ Change the setup later under the hub's **Configure** button: edit the setup and 
 | **away** | Minimal (current temperature + lower offset); the room target drops to the minimum setpoint | Turned off if allowed, otherwise minimal; in cool mode the room target rises to the maximum setpoint |
 | **main only** | As in `none` | Only the main heat pump runs (the first air heat pump when there is no water heat pump); the others are turned off if allowed, otherwise left alone |
 | **supply advice** | Its setpoint is steered so that the measured supply temperature follows an advice sensor | As in `none` |
+| **comfort** | With room control: device temperature + room error + an integral that grows while the room stays below target; otherwise as in `none` | Same, per air heat pump with room control; otherwise as in `none` |
 
-The supply advice preset appears once a supply advice sensor is set under **Configure → Experimental**.
+The supply advice preset appears once a supply advice sensor is set under **Configure → Experimental**. The comfort preset appears once a heat pump has room control on (its page under **Configure → Edit setup**).
 
 ## Sensors
 
@@ -77,13 +78,13 @@ Each hub is a device with these entities:
 | Entity | Description |
 |--------|-------------|
 | Climate | The virtual thermostat; its attributes hold the full system state (room, ETA, status per heat pump, assist timers, supply control) |
-| HPx Mode | Per heat pump: the mode PowerClimate runs it in (`off`, `minimal`, `setpoint`, `boost`, `supply_advice`), with its status as attributes |
+| HPx Mode | Per heat pump: the mode PowerClimate runs it in (`off`, `minimal`, `setpoint`, `boost`, `supply_advice`, `comfort`), with its status as attributes |
 | Temperature Derivative | Room temperature change (°C/h) |
 | Water Derivative | Supply water temperature change (°C/h) |
 | Total Power | Sum of the configured power sensors |
 | Target Temperature | PowerClimate's room target as a sensor |
 | Supply Correction | Setpoint correction of the supply-temperature control |
-| Room Correction | Setpoint correction of the water heat pump's room control (experimental) |
+| HPx Room Correction | Per heat pump: setpoint correction of its room control (comfort preset) |
 
 ![The entities of a PowerClimate hub.](docs/images/device-entities.png)
 

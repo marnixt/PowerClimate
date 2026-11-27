@@ -1,24 +1,27 @@
-"""Room control of the water heat pump (experimental, setpoint mode, heating).
+"""Room control of one heat pump (comfort preset, heating).
 
-The water heat pump's setpoint is a room setpoint, but the heat pump compares
-it with its own thermostat. Sending PowerClimate's target as is hides the room
-error PowerClimate measures (other sensors, an average of several) and gives
-no extra push while a small shortage lasts. This controller moves the setpoint
+A heat pump's setpoint is a room setpoint, but the heat pump compares it with
+its own thermostat. Sending PowerClimate's target as is hides the room error
+PowerClimate measures (other sensors, an average of several) and gives no
+extra push while a small shortage lasts. This controller moves the setpoint
 relative to the temperature the device measures:
 
     setpoint = device temperature + (target - room) + integral
 
 The proportional part (gain 1) passes the room error on as is; the integral
-grows while a shortage lasts. The device's offsets bound the result.
+grows while a shortage lasts. The device's offsets bound the result, and the
+integral stops growing once the setpoint reaches the upper offset.
 
-The integral stops growing once the smoothed supply temperature reaches the
-assist water threshold: the water heat pump then works hard and the assist
-pumps take over. It does not shrink while an assist pump heats: a room above
-target is then the assist's doing, not a sign that the water heat pump
-pushes too hard.
+For the water heat pump two more rules apply. The integral stops growing once
+the smoothed supply temperature reaches the assist water threshold: the water
+heat pump then works hard and the assist pumps take over. It does not shrink
+while an assist pump heats: a room above target is then the assist's doing,
+not a sign that the water heat pump pushes too hard. An air heat pump passes
+no supply temperature and no running assist, so neither rule applies to it.
 
-Pure logic: the caller passes the readings and the current time, so the
-control can be tested without Home Assistant.
+Each heat pump that takes part has its own controller. Pure logic: the caller
+passes the readings and the current time, so the control can be tested
+without Home Assistant.
 """
 
 from __future__ import annotations
@@ -41,20 +44,19 @@ ROOM_PI_KP = 1.0
 class RoomTuning(Protocol):
     """The options the controller reads (see ConfigAccessor)."""
 
-    room_pi_ti_minutes: float
     assist_water_temp_threshold: float
 
 
 class RoomController:
-    """Turns the room error into a setpoint correction for the water heat pump."""
+    """Turns the room error into a setpoint correction for one heat pump."""
 
     def __init__(self, tuning: RoomTuning) -> None:
         """Initialize the controller with the configured tuning."""
         self._tuning = tuning
         self._pi = PIController()
         self._held_target: float | None = None
-        # True when the water heat pump cannot push harder (setpoint at its
-        # upper offset or supply at the threshold); None while not running.
+        # True when the heat pump cannot push harder (setpoint at its upper
+        # offset, or supply at the threshold); None while not running.
         self.at_limit: bool | None = None
         # Diagnostics of the last update; inactive until the controller runs.
         self.summary: dict[str, Any] = build_room_pi_summary()
@@ -82,9 +84,10 @@ class RoomController:
         target: float | None,
         limits: SetpointLimits,
         current_temp: float | None,
-        water_filtered: float | None,
-        assist_running: bool,
-        overshoot: bool,
+        ti_minutes: float,
+        water_filtered: float | None = None,
+        assist_running: bool = False,
+        overshoot: bool = False,
         now: datetime,
     ) -> float | None:
         """Return the correction (°C) on the device temperature.
@@ -94,8 +97,10 @@ class RoomController:
             target: PowerClimate's room target.
             limits: The device's offsets bound the correction.
             current_temp: Temperature the device measures.
-            water_filtered: Smoothed supply temperature, if measured.
-            assist_running: True while an assist pump heats.
+            ti_minutes: The heat pump's integral time.
+            water_filtered: Smoothed supply temperature (water heat pump).
+            assist_running: True while an assist pump heats (water heat
+                pump).
             overshoot: True when the room is above target plus the maximum
                 overshoot.
             now: Current time.
@@ -108,7 +113,7 @@ class RoomController:
 
         config = PIConfig(
             kp=ROOM_PI_KP,
-            ti_seconds=self._tuning.room_pi_ti_minutes * 60.0,
+            ti_seconds=ti_minutes * 60.0,
             output_min=limits.lower_offset,
             output_max=limits.upper_offset,
         )

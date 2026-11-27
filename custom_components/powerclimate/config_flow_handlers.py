@@ -28,7 +28,8 @@ from .const import (
     CONF_MAX_SETPOINT_OVERRIDE,
     CONF_MIN_SETPOINT_OVERRIDE,
     CONF_MIRROR_CLIMATE_ENTITIES,
-    CONF_ROOM_PI_ENABLED,
+    CONF_ROOM_CONTROL,
+    CONF_ROOM_CONTROL_TI_MINUTES,
     CONF_ROOM_SENSORS,
     CONF_SUPPLY_ADVICE_SENSOR,
     CONF_UPPER_SETPOINT_OFFSET_COOLING,
@@ -38,6 +39,8 @@ from .const import (
     DEFAULT_LOWER_SETPOINT_OFFSET_ASSIST,
     DEFAULT_LOWER_SETPOINT_OFFSET_COOLING,
     DEFAULT_LOWER_SETPOINT_OFFSET_HP1,
+    DEFAULT_ROOM_CONTROL_TI_MINUTES_AIR,
+    DEFAULT_ROOM_CONTROL_TI_MINUTES_WATER,
     DEFAULT_UPPER_SETPOINT_OFFSET_ASSIST,
     DEFAULT_UPPER_SETPOINT_OFFSET_COOLING,
     DEFAULT_UPPER_SETPOINT_OFFSET_HP1,
@@ -47,7 +50,6 @@ from .const import (
 from .number_options import (
     ADVANCED_OPTIONS,
     ASSIST_OPTIONS,
-    ROOM_PI_OPTIONS,
     SETPOINT_OPTIONS,
     SUPPLY_PI_OPTIONS,
     NumberOption,
@@ -82,6 +84,30 @@ def lower_offset_selector() -> Any:
 def upper_offset_selector() -> Any:
     """Create a selector for upper offset values (0 to 5)."""
     return selector({"number": {"min": 0, "max": 10, "step": 0.1}})
+
+
+def ti_minutes_selector() -> Any:
+    """Create a selector for the room control's integral time in minutes."""
+    return selector(
+        {"number": {"min": 5, "max": 240, "step": 1, "unit_of_measurement": "min"}}
+    )
+
+
+def room_control_fields() -> tuple[tuple[str, Any], ...]:
+    """Return the room control fields of a device's control section."""
+    return (
+        (CONF_ROOM_CONTROL, bool),
+        (CONF_ROOM_CONTROL_TI_MINUTES, ti_minutes_selector()),
+    )
+
+
+def room_control_input(user_input: dict[str, Any], default_ti: float) -> dict[str, Any]:
+    """Return the submitted room control settings of a device."""
+    ti_minutes = safe_float(user_input.get(CONF_ROOM_CONTROL_TI_MINUTES), default_ti)
+    return {
+        CONF_ROOM_CONTROL: bool(user_input.get(CONF_ROOM_CONTROL, False)),
+        CONF_ROOM_CONTROL_TI_MINUTES: ti_minutes if ti_minutes and ti_minutes > 0 else default_ti,
+    }
 
 
 def number_fields(
@@ -428,6 +454,8 @@ WATER_DEVICE_DEFAULTS: dict[str, Any] = {
     CONF_LOWER_SETPOINT_OFFSET_HEATING: DEFAULT_LOWER_SETPOINT_OFFSET_HP1,
     CONF_UPPER_SETPOINT_OFFSET_HEATING: DEFAULT_UPPER_SETPOINT_OFFSET_HP1,
     CONF_ALLOW_ON_OFF_CONTROL: False,
+    CONF_ROOM_CONTROL: False,
+    CONF_ROOM_CONTROL_TI_MINUTES: DEFAULT_ROOM_CONTROL_TI_MINUTES_WATER,
 }
 
 AIR_DEVICE_DEFAULTS: dict[str, Any] = {
@@ -437,6 +465,8 @@ AIR_DEVICE_DEFAULTS: dict[str, Any] = {
     CONF_LOWER_SETPOINT_OFFSET_COOLING: DEFAULT_LOWER_SETPOINT_OFFSET_COOLING,
     CONF_UPPER_SETPOINT_OFFSET_COOLING: DEFAULT_UPPER_SETPOINT_OFFSET_COOLING,
     CONF_ALLOW_ON_OFF_CONTROL: False,
+    CONF_ROOM_CONTROL: False,
+    CONF_ROOM_CONTROL_TI_MINUTES: DEFAULT_ROOM_CONTROL_TI_MINUTES_AIR,
 }
 
 
@@ -480,6 +510,7 @@ def build_water_device_schema(defaults: dict[str, Any]) -> vol.Schema:
             (CONF_LOWER_SETPOINT_OFFSET_HEATING, lower_offset_selector()),
             (CONF_UPPER_SETPOINT_OFFSET_HEATING, upper_offset_selector()),
             (CONF_ALLOW_ON_OFF_CONTROL, bool),
+            *room_control_fields(),
         ),
     )
 
@@ -534,6 +565,7 @@ def process_water_device_input(
         ),
         CONF_LOWER_SETPOINT_OFFSET_HEATING: lower_offset,
         CONF_UPPER_SETPOINT_OFFSET_HEATING: upper_offset,
+        **room_control_input(user_input, DEFAULT_ROOM_CONTROL_TI_MINUTES_WATER),
     }
 
     return device, {}
@@ -573,7 +605,7 @@ def build_air_device_schema(defaults: dict[str, Any]) -> vol.Schema:
     )
     control_fields = build_fields(
         defaults,
-        ((CONF_ALLOW_ON_OFF_CONTROL, bool),),
+        ((CONF_ALLOW_ON_OFF_CONTROL, bool), *room_control_fields()),
     )
 
     return sectioned_schema(
@@ -636,6 +668,7 @@ def process_air_device_input(
         CONF_UPPER_SETPOINT_OFFSET_HEATING: upper_h,
         CONF_LOWER_SETPOINT_OFFSET_COOLING: lower_c,
         CONF_UPPER_SETPOINT_OFFSET_COOLING: upper_c,
+        **room_control_input(user_input, DEFAULT_ROOM_CONTROL_TI_MINUTES_AIR),
     }
 
     return device, {}
@@ -713,16 +746,7 @@ def build_experimental_schema(defaults: dict[str, Any]) -> vol.Schema:
         ),
         **number_fields(defaults, SUPPLY_PI_OPTIONS),
     }
-    room_control_fields = {
-        **build_fields(defaults, ((CONF_ROOM_PI_ENABLED, bool),)),
-        **number_fields(defaults, ROOM_PI_OPTIONS),
-    }
-    return sectioned_schema(
-        (
-            ("supply_control", supply_control_fields, False),
-            ("room_control", room_control_fields, False),
-        )
-    )
+    return sectioned_schema((("supply_control", supply_control_fields, False),))
 
 
 def experimental_form_defaults(
@@ -735,8 +759,6 @@ def experimental_form_defaults(
     return {
         CONF_SUPPLY_ADVICE_SENSOR: base.get(CONF_SUPPLY_ADVICE_SENSOR),
         **number_defaults(base, SUPPLY_PI_OPTIONS),
-        CONF_ROOM_PI_ENABLED: bool(base.get(CONF_ROOM_PI_ENABLED, False)),
-        **number_defaults(base, ROOM_PI_OPTIONS),
     }
 
 
@@ -748,10 +770,4 @@ def process_experimental_input(user_input: dict[str, Any]) -> dict[str, Any]:
     return {
         CONF_SUPPLY_ADVICE_SENSOR: sensor_entity_id or None,
         **submitted_numbers(user_input, SUPPLY_PI_OPTIONS),
-        **(
-            {CONF_ROOM_PI_ENABLED: bool(user_input[CONF_ROOM_PI_ENABLED])}
-            if CONF_ROOM_PI_ENABLED in user_input
-            else {}
-        ),
-        **submitted_numbers(user_input, ROOM_PI_OPTIONS),
     }
