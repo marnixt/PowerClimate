@@ -103,6 +103,9 @@ CONF_ROOM_CONTROL_POWER_LIMIT_W = "room_control_power_limit_w"
 # The power must stay at the limit this long before the integral stops, so a
 # short peak does not count.
 ROOM_CONTROL_POWER_LIMIT_HOLD_SECONDS = 120.0
+# A room controller's integral survives a restart or reload when it was saved
+# at most this long ago (and the preset and room target are unchanged).
+ROOM_SNAPSHOT_MAX_AGE_SECONDS = 30 * 60.0
 
 # Setpoint offset configuration
 # Floor = current_temp + lower_offset (lower is typically negative or zero)

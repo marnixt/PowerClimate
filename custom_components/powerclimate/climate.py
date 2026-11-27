@@ -58,6 +58,7 @@ from .helpers import (
 )
 from .mode_targets import SetpointLimits, calculate_mode_target
 from .room_control import RoomController
+from .room_storage import RoomSnapshot, RoomStorage
 from .summary_payload import build_hp_status, build_supply_advice_summary
 from .supply_control import SupplyController
 from .timer_storage import TimerStorage
@@ -143,6 +144,10 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
         self._supply = SupplyController(self._config)
         # Room control per heat pump in the comfort preset (entity_id -> controller).
         self._rooms: dict[str, RoomController] = {}
+        # Integrals saved before a restart or reload, used once when a heat
+        # pump's controller starts again (see room_storage).
+        self._room_storage = RoomStorage(hass, entry.entry_id)
+        self._room_snapshots: dict[str, RoomSnapshot] = {}
         self._commands = DeviceCommander(
             hass, lambda: self.hvac_mode == HVACMode.OFF
         )
@@ -203,8 +208,9 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
         """Handle entity being added to Home Assistant."""
         await super().async_added_to_hass()
 
-        # Load persisted timer states
+        # Load persisted timer states and room control integrals
         await self._assist_controller.async_load_states()
+        self._room_snapshots = await self._room_storage.async_load()
 
         last_state = await self.async_get_last_state()
         if last_state is not None:
@@ -237,8 +243,9 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
 
     async def async_will_remove_from_hass(self) -> None:
         """Handle entity removal from Home Assistant."""
-        # Save timer states before removal
+        # Save timer states and room control integrals before removal
         await self._assist_controller.async_save_states()
+        await self._room_storage.async_save(self._current_room_snapshots())
 
         for unsub in self._hp_state_unsubs.values():
             unsub()
@@ -268,6 +275,7 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
             while True:
                 self._coordinator_update_pending = False
                 await self._apply_staging()
+                self._room_storage.schedule_save(self._current_room_snapshots)
                 super()._handle_coordinator_update()
                 if not self._coordinator_update_pending:
                     break
@@ -288,7 +296,7 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
             return
         if hvac_mode != self._attr_hvac_mode:
             self._supply.reset()
-            self._rooms.clear()
+            self._clear_rooms()
         self._attr_hvac_mode = hvac_mode
         if self._attr_preset_mode != PRESET_NONE:
             self._attr_preset_mode = PRESET_NONE
@@ -305,7 +313,7 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
         if preset_mode != self._attr_preset_mode:
             # Start the supply and room control afresh in the new preset.
             self._supply.reset()
-            self._rooms.clear()
+            self._clear_rooms()
 
         if preset_mode == PRESET_BOOST:
             await self._enter_boost_mode()
@@ -515,7 +523,7 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
 
         if await self._handle_water_overshoot_control(device, entity_id, is_running):
             self._hp_modes[entity_id] = MODE_OFF
-            self._rooms.pop(entity_id, None)
+            self._drop_room(entity_id)
             return "off"
 
         if (
@@ -524,7 +532,7 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
             and not self._water_demand()
         ):
             self._hp_modes[entity_id] = MODE_OFF
-            self._rooms.pop(entity_id, None)
+            self._drop_room(entity_id)
             return "off"
 
         desired_devices.add(entity_id)
@@ -697,7 +705,7 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
             if not is_running:
                 self._assist_modes[entity_id] = MODE_OFF
                 self._hp_modes[entity_id] = MODE_OFF
-                self._rooms.pop(entity_id, None)
+                self._drop_room(entity_id)
                 continue
 
             # Determine mode and target
@@ -718,7 +726,7 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
                 # Minimal (or another mode) takes over: the room control
                 # starts afresh once comfort returns, so a push built up
                 # before does not come back at full strength.
-                self._rooms.pop(entity_id, None)
+                self._drop_room(entity_id)
 
             target = self._calculate_mode_target(
                 assist_mode,
@@ -755,12 +763,50 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
         return "air_hp_assist" if managed_any else None
 
     def _room_controller(self, entity_id: str) -> RoomController:
-        """Return the room controller of a heat pump, creating it when needed."""
+        """Return the room controller of a heat pump, creating it when needed.
+
+        A new controller continues from the integral saved before a restart
+        or reload when that is recent and from the same preset and target.
+        """
         controller = self._rooms.get(entity_id)
         if controller is None:
             controller = RoomController(self._config)
+            snapshot = self._room_snapshots.pop(entity_id, None)
+            if snapshot is not None and snapshot.usable(
+                datetime.now(UTC), self._attr_preset_mode, self._target_temperature
+            ):
+                controller.restore(snapshot.integral)
+                _LOGGER.debug(
+                    "Room control of %s continues from integral %.2f",
+                    entity_id,
+                    snapshot.integral,
+                )
             self._rooms[entity_id] = controller
         return controller
+
+    def _drop_room(self, entity_id: str) -> None:
+        """Start a heat pump's room control afresh the next time it runs."""
+        self._rooms.pop(entity_id, None)
+        self._room_snapshots.pop(entity_id, None)
+
+    def _clear_rooms(self) -> None:
+        """Start every room control afresh."""
+        self._rooms.clear()
+        self._room_snapshots.clear()
+
+    def _current_room_snapshots(self) -> dict[str, RoomSnapshot]:
+        """Return the integrals to save, with the preset and target they belong to."""
+        now = datetime.now(UTC)
+        return {
+            entity_id: RoomSnapshot(
+                integral=integral,
+                saved_at=now,
+                preset=self._attr_preset_mode,
+                target=self._target_temperature,
+            )
+            for entity_id, controller in self._rooms.items()
+            if (integral := controller.integral) is not None
+        }
 
     def _water_room_at_limit(self) -> bool | None:
         """Return whether the water heat pump's room control can push no harder.

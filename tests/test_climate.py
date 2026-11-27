@@ -1,6 +1,7 @@
 """Tests for PowerClimate climate orchestration helpers."""
 
 import asyncio
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -17,6 +18,7 @@ from custom_components.powerclimate.const import (
     MODE_SETPOINT,
     MODE_SUPPLY_ADVICE,
 )
+from custom_components.powerclimate.room_control import RoomController
 from custom_components.powerclimate.supply_control import SupplyController
 
 
@@ -24,6 +26,8 @@ def make_entity() -> PowerClimateClimate:
     """Create a bare PowerClimateClimate instance for method-level unit tests."""
     entity = PowerClimateClimate.__new__(PowerClimateClimate)
     entity._rooms = {}
+    entity._room_snapshots = {}
+    entity._room_storage = MagicMock()
     return entity
 
 
@@ -1084,6 +1088,61 @@ def test_water_room_at_limit_comes_from_the_water_controller() -> None:
     assert entity._water_room_at_limit() is True  # supply at the threshold
 
 
+def _snapshot(**overrides):
+    from custom_components.powerclimate.room_storage import RoomSnapshot
+
+    values = {
+        "integral": 1.2,
+        "saved_at": datetime.now(UTC) - timedelta(minutes=2),
+        "preset": "comfort",
+        "target": 22.0,
+    }
+    return RoomSnapshot(**{**values, **overrides})
+
+
+def test_room_control_continues_after_a_restart() -> None:
+    """A recent integral from the same preset and target comes back once."""
+    entity = _make_room_entity(water=False)
+    entity._room_snapshots = {"climate.air1": _snapshot()}
+
+    _room_target(entity, entity_id="climate.air1")
+
+    assert entity._rooms["climate.air1"].summary["room_pi_i"] == 1.2
+    assert entity._room_snapshots == {}
+
+
+def test_room_control_starts_afresh_for_another_target() -> None:
+    entity = _make_room_entity(water=False)
+    entity._room_snapshots = {"climate.air1": _snapshot(target=18.0)}
+
+    _room_target(entity, entity_id="climate.air1")
+
+    assert entity._rooms["climate.air1"].summary["room_pi_i"] == 0.0
+
+
+def test_a_pump_that_stops_does_not_get_its_saved_integral_later() -> None:
+    entity = _make_room_entity(water=False)
+    entity._room_snapshots = {"climate.air1": _snapshot()}
+
+    entity._drop_room("climate.air1")
+    _room_target(entity, entity_id="climate.air1")
+
+    assert entity._rooms["climate.air1"].summary["room_pi_i"] == 0.0
+
+
+def test_current_room_snapshots_hold_preset_and_target() -> None:
+    entity = _make_room_entity(water=False)
+    _room_target(entity, entity_id="climate.air1")
+    entity._rooms["climate.idle"] = RoomController(entity._config)  # not started
+
+    snapshots = entity._current_room_snapshots()
+
+    assert set(snapshots) == {"climate.air1"}
+    assert snapshots["climate.air1"].preset == "comfort"
+    assert snapshots["climate.air1"].target == 22.0
+    assert snapshots["climate.air1"].integral == 0.0
+
+
 def test_preset_modes_include_comfort_when_a_heat_pump_takes_part() -> None:
     entity = make_entity()
     entity._config = fake_config(supply_advice_enabled=False, comfort_available=True)
@@ -1098,6 +1157,7 @@ def test_preset_change_resets_the_room_controllers() -> None:
     """A new preset starts the room control afresh."""
     entity = _make_room_entity()
     _room_target(entity)
+    entity._room_snapshots = {"climate.hp1": _snapshot()}
     entity._config.supply_advice_enabled = False
     entity._config.comfort_available = True
     entity._attr_preset_mode = "none"
@@ -1107,6 +1167,7 @@ def test_preset_change_resets_the_room_controllers() -> None:
     asyncio.run(entity.async_set_preset_mode("comfort"))
 
     assert entity._rooms == {}
+    assert entity._room_snapshots == {}
     entity._enter_staged_preset.assert_awaited_once_with("comfort")
 
 

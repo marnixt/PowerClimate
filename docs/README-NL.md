@@ -233,7 +233,12 @@ meedoet, in de preset `comfort` (verwarmen):
   onderste offset.
 - **Start**: de integraal begint op nul, dus het eerste setpoint is de
   apparaattemperatuur plus de kamerafwijking; de regelaars starten opnieuw bij
-  elke wissel van preset of HVAC-modus en na een herstart van Home Assistant.
+  elke wissel van preset of HVAC-modus.
+- **Herstart of herladen**: de integraal wordt bewaard (elke minuut en als de
+  integratie stopt) en loopt door na een herstart van Home Assistant of het
+  herladen van de integratie, bijvoorbeeld na het opslaan van de opties, als
+  hij hooguit 30 minuten eerder is bewaard en de preset en het kamerdoel
+  gelijk zijn. Anders begint hij op nul.
 - **Dode zone**: het setpoint verandert pas bij een verschil van minstens
   0,2 °C.
 
@@ -264,8 +269,7 @@ Alleen voor luchtwarmtepompen:
   geeft geen extra warmte, en de opgebouwde duw zou later alleen weer moeten
   afbouwen. Afbouwen kan wel, en de kamerafwijking blijft doorwerken. Zet hem
   net onder wat de pomp op vol vermogen trekt (bijvoorbeeld 2400 W voor een
-  pomp die bij 2,5 kW afvlakt); een stillere ventilatorstand verlaagt dat
-  maximum.
+  pomp die bij 2,5 kW afvlakt).
 - De regels voor minimaal blijven: een assist draait minimaal als de kamer op
   het doel is of zijn uit-timer loopt, en comfort vervangt alleen de
   setpoint-modus.

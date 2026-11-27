@@ -80,6 +80,15 @@ class RoomController:
         """Return True once the controller has started."""
         return self._pi.initialized
 
+    @property
+    def integral(self) -> float | None:
+        """Return the integral; None before the controller starts."""
+        return self._pi.integral
+
+    def restore(self, integral: float) -> None:
+        """Continue from an integral saved before a restart or reload."""
+        self._pi.restore(integral)
+
     def reset(self) -> None:
         """Start the control afresh."""
         self._pi.reset()

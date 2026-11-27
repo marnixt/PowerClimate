@@ -29,6 +29,8 @@ from .const import (
     PLATFORMS,
 )
 from .coordinator import OSDataUpdateCoordinator
+from .room_storage import STORAGE_VERSION as ROOM_STORAGE_VERSION
+from .room_storage import storage_key as room_storage_key
 from .timer_storage import STORAGE_VERSION as TIMER_STORAGE_VERSION
 from .timer_storage import storage_key as timer_storage_key
 
@@ -90,6 +92,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Remove persisted state when a config entry is deleted."""
     await Store(hass, TIMER_STORAGE_VERSION, timer_storage_key(entry.entry_id)).async_remove()
+    await Store(hass, ROOM_STORAGE_VERSION, room_storage_key(entry.entry_id)).async_remove()
 
 
 async def async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:

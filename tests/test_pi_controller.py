@@ -151,3 +151,17 @@ def test_integral_can_be_kept_from_shrinking():
     # Growing is still allowed.
     result = controller.update(2.0, _at(900), CONFIG, allow_decrease=False)
     assert result.i_term == pytest.approx(grown + 0.1)
+
+
+def test_restore_continues_from_the_saved_integral_without_a_time_jump():
+    controller = PIController()
+    controller.update(1.0, T0, CONFIG)
+    controller.update(1.0, _at(60), CONFIG)
+
+    controller.restore(0.8)
+    # An hour later (a long restart): the first update counts no elapsed time.
+    result = controller.update(1.0, _at(3660), CONFIG)
+
+    assert controller.integral == pytest.approx(0.8)
+    assert result.i_term == pytest.approx(0.8)
+    assert result.integrating is False

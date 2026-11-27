@@ -77,6 +77,16 @@ class PIController:
         )
         self._last_update = None
 
+    @property
+    def integral(self) -> float | None:
+        """Return the integral; None before the controller starts."""
+        return self._integral
+
+    def restore(self, integral: float) -> None:
+        """Continue from a saved integral; the next update counts no elapsed time."""
+        self._integral = integral
+        self._last_update = None
+
     def cap_integral(self, maximum: float) -> None:
         """Lower the integral to ``maximum`` when it is above it."""
         if self._integral is not None and self._integral > maximum:

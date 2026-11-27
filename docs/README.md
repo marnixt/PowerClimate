@@ -224,7 +224,12 @@ setpoint of each heat pump that takes part, in the `comfort` preset (heating):
   setpoint goes to the lower offset.
 - **Start**: the integral starts at zero, so the first setpoint is the device
   temperature plus the room error; the controllers restart on every preset or
-  HVAC mode change and after a Home Assistant restart.
+  HVAC mode change.
+- **Restart or reload**: the integral is saved (every minute and when the
+  integration stops) and continues after a Home Assistant restart or an
+  integration reload, such as saving the options, when it was saved at most
+  30 minutes before and the preset and room target are unchanged. Otherwise
+  it starts at zero.
 - **Deadband**: the setpoint only moves when it changes by at least 0.2 °C.
 
 Water heat pump only:
@@ -255,7 +260,7 @@ Air heat pumps only:
   heat, and the push would only have to unwind once the room reaches the
   target. It may still shrink, and the room error still passes on. Set it
   just below what the pump draws flat out (for example 2400 W for a pump that
-  levels off at 2.5 kW); a quieter fan mode lowers that maximum.
+  levels off at 2.5 kW).
 - The minimal rules stay: an assist runs minimal when the room is at target or
   its off timer runs, and comfort only replaces the setpoint mode.
 - When the pump runs minimal or is off, its integral starts afresh once it
