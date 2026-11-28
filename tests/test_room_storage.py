@@ -115,26 +115,51 @@ def test_save_writes_the_state() -> None:
     )
 
 
-def test_scheduled_saves_are_not_postponed_by_frequent_updates() -> None:
-    """Each delayed save would move the write later; only one is scheduled at a time."""
+def _run_scheduled(hass) -> None:
+    for call in hass.async_create_task.call_args_list:
+        asyncio.run(call.args[0])
+
+
+def test_periodic_saves_are_written_at_most_once_a_minute() -> None:
+    """Every update asks; a save is written at once, then not again within a minute."""
     storage, store = _storage()
 
     with patch("custom_components.powerclimate.room_storage.time.monotonic", return_value=100.0):
         storage.schedule_save(RoomState)
         storage.schedule_save(RoomState)
-    assert store.async_delay_save.call_count == 1
+    _run_scheduled(storage._hass)
+    assert store.async_save.await_count == 1
 
+    storage._hass.async_create_task.reset_mock()
     with patch("custom_components.powerclimate.room_storage.time.monotonic", return_value=161.0):
         storage.schedule_save(RoomState)
-    assert store.async_delay_save.call_count == 2
+    _run_scheduled(storage._hass)
+    assert store.async_save.await_count == 2
 
 
-def test_scheduled_save_takes_the_state_when_it_writes() -> None:
+def test_frequent_updates_do_not_postpone_the_write() -> None:
+    """Updates every few seconds still get the state written every minute."""
+    storage, store = _storage()
+
+    for second in range(0, 185, 5):
+        with patch(
+            "custom_components.powerclimate.room_storage.time.monotonic",
+            return_value=1000.0 + second,
+        ):
+            storage.schedule_save(RoomState)
+    _run_scheduled(storage._hass)
+
+    # At 0, 60, 120 and 180 seconds.
+    assert store.async_save.await_count == 4
+
+
+def test_periodic_save_writes_the_current_state() -> None:
     storage, store = _storage()
     state = RoomState(rooms={"climate.air1": _snapshot()})
 
     storage.schedule_save(lambda: state)
-    data_func = store.async_delay_save.call_args.args[0]
-    state.rooms["climate.air2"] = _snapshot(integral=0.5)
+    _run_scheduled(storage._hass)
 
-    assert set(data_func()["rooms"]) == {"climate.air1", "climate.air2"}
+    store.async_save.assert_awaited_once_with(
+        {"rooms": {"climate.air1": _snapshot().to_dict()}, "power_ceilings": {}}
+    )
