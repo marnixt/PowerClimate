@@ -9,6 +9,7 @@ import pytest
 
 from custom_components.powerclimate.config_flow_handlers import (
     FIELD_AIR_CLIMATES,
+    FIELD_OBSERVED_CLIMATES,
     FIELD_WATER_CLIMATE,
     advanced_form_defaults,
     air_device_defaults,
@@ -27,6 +28,7 @@ from custom_components.powerclimate.config_flow_handlers import (
     process_air_device_input,
     process_experimental_input,
     process_global_input,
+    process_observed_input,
     process_select_devices_input,
     process_water_device_input,
     select_devices_defaults,
@@ -236,7 +238,11 @@ class TestClearableFields:
             None,
         )
         submitted = build_select_devices_schema(defaults)(
-            {"water_device": {}, "air_devices": {FIELD_AIR_CLIMATES: ["climate.airco"]}}
+            {
+                "water_device": {},
+                "air_devices": {FIELD_AIR_CLIMATES: ["climate.airco"]},
+                "observed": {},
+            }
         )
 
         water, air, errors = process_select_devices_input(flatten_section_data(submitted))
@@ -252,7 +258,11 @@ class TestClearableFields:
             None,
         )
         submitted = build_select_devices_schema(defaults)(
-            {"water_device": {FIELD_WATER_CLIMATE: "climate.water_hp"}, "air_devices": {}}
+            {
+                "water_device": {FIELD_WATER_CLIMATE: "climate.water_hp"},
+                "air_devices": {},
+                "observed": {},
+            }
         )
 
         water, air, errors = process_select_devices_input(flatten_section_data(submitted))
@@ -634,3 +644,70 @@ class TestAdvancedOptionsStep:
         assert result == "form"
         errors = flow.async_show_form.call_args.kwargs["errors"]
         assert errors["base"] == "invalid_setpoint_range"
+
+
+class TestOnlyRead:
+    """The role is chosen with the heat pumps; an Only read page has sensors only."""
+
+    def test_only_read_must_be_one_of_the_selected_heat_pumps(self):
+        observed, errors = process_observed_input(
+            {FIELD_OBSERVED_CLIMATES: ["climate.other"]}, "climate.tado", [], []
+        )
+
+        assert errors == {"base": "only_read_not_selected"}
+
+    def test_a_followed_thermostat_that_is_controlled_is_refused(self):
+        _, refused = process_observed_input({}, "climate.tado", [], ["climate.tado"])
+        observed, accepted = process_observed_input(
+            {FIELD_OBSERVED_CLIMATES: ["climate.tado"]}, "climate.tado", [], ["climate.tado"]
+        )
+
+        assert refused == {"base": "target_source_controlled"}
+        assert accepted == {}
+        assert observed == {"climate.tado"}
+
+    def test_a_followed_thermostat_that_is_no_heat_pump_is_fine(self):
+        _, errors = process_observed_input({}, None, ["climate.airco"], ["climate.tado"])
+
+        assert errors == {}
+
+    def test_stored_roles_and_followed_thermostats_are_suggested(self):
+        stored_observed = {CONF_CLIMATE_ENTITY: "climate.tado", "control_mode": "observe"}
+        defaults = select_devices_defaults(
+            None,
+            [stored_observed, {CONF_CLIMATE_ENTITY: "climate.airco"}],
+            None,
+            mirror_entities=["climate.water"],
+            follow_entities=["climate.water"],
+        )
+
+        assert defaults[FIELD_OBSERVED_CLIMATES] == ["climate.tado", "climate.water"]
+
+    def test_only_read_pages_have_their_sensors_only(self):
+        water = build_water_device_schema(water_device_defaults(None, None), observed=True)
+        air = build_air_device_schema(air_device_defaults(None, None), observed=True)
+
+        assert set(water.schema) == {"sensors"}
+        assert set(air.schema) == {"energy"}
+
+    def test_only_read_heat_pumps_store_no_control_settings(self):
+        water, _ = process_water_device_input(
+            {CONF_ENERGY_SENSOR: "sensor.p", "water_sensor_entity_id": "sensor.t"},
+            "climate.tado",
+            set(),
+            observed=True,
+        )
+        air, _ = process_air_device_input(
+            {CONF_ENERGY_SENSOR: "sensor.p"}, "climate.airco", set(), observed=True
+        )
+
+        for device in (water, air):
+            assert device["control_mode"] == "observe"
+            assert "allow_on_off_control" not in device
+            assert "room_control" not in device
+            assert "lower_setpoint_offset_heating" not in device
+
+    def test_controlled_heat_pumps_store_their_role(self):
+        air, _ = process_air_device_input({CONF_ENERGY_SENSOR: "sensor.p"}, "climate.airco", set())
+
+        assert air["control_mode"] == "controlled"

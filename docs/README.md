@@ -41,13 +41,14 @@ Copy the `custom_components/powerclimate/` folder into your Home Assistant `conf
 1. Go to **Settings → Devices & Services → Add Integration → PowerClimate**.
 2. Give the hub a name and pick one or more room temperature sensors; PowerClimate uses the average of the available values.
 3. Optionally select thermostats to **follow the target from**. When someone changes the setpoint of one (its schedule, app or buttons), that becomes PowerClimate's target. Only numeric setpoint changes count; HVAC mode changes of those thermostats are ignored, and PowerClimate never writes its target back.
-4. Select the heat pumps: one optional water-based heat pump (0 or 1) and zero or more air-based assist heat pumps. The first thermostat you follow the target from is preselected as water heat pump.
+4. Select the heat pumps: one optional water-based heat pump (0 or 1) and zero or more air-based assist heat pumps. The first thermostat you follow the target from is preselected as water heat pump. Under **Only read**, choose which of them PowerClimate only reads (see [Role of a heat pump](#role-of-a-heat-pump)).
 
    ![Selecting the water and air heat pumps.](images/config-select-devices.png)
 
 5. Configure each heat pump on its own page:
-   - **Water heat pump**: power sensor, water (supply) temperature sensor, [role](#role-of-a-heat-pump), heating offsets, whether PowerClimate may turn it on and off, and [room control](#room-control-comfort-preset).
-   - **Air heat pumps**: power sensor, heating and cooling offsets, [role](#role-of-a-heat-pump), whether PowerClimate may turn it on and off, and [room control](#room-control-comfort-preset).
+   - **Water heat pump**: power sensor, water (supply) temperature sensor, heating offsets, whether PowerClimate may turn it on and off, and [room control](#room-control-comfort-preset).
+   - **Air heat pumps**: power sensor, heating and cooling offsets, whether PowerClimate may turn it on and off, and [room control](#room-control-comfort-preset).
+   - A heat pump that is **Only read** asks for its sensors only.
 
    ![Configuring an air heat pump.](images/config-air-device.png)
 
@@ -58,22 +59,22 @@ but not completely, stops.
 
 ### Role of a heat pump
 
-Each heat pump has a **Role** in its Control behavior section:
+Each heat pump has a role, chosen where you select the heat pumps:
 
 - **Controlled** (default): PowerClimate sends it setpoints, and with on/off
   control also modes. Offsets, on/off control, room control and the presets
   apply.
-- **Only read**: PowerClimate sends it nothing, in any preset (boost, away
-  and comfort included). It only uses its readings: the supply temperature (for
-  the *water at or above the threshold* assist condition), its power and
-  whether it runs. Offsets, on/off control and room control are ignored, and
-  its mode sensor shows `observe`.
+- **Only read** (listed under *Only read*): PowerClimate sends it nothing, in
+  any preset (boost, away and comfort included). It only uses its readings:
+  the supply temperature (for the *water at or above the threshold* assist
+  condition), its power and whether it runs. Its page asks for its sensors
+  only, and its mode sensor shows `observe`.
 
 A thermostat you follow the target from that is also one of the heat pumps
 must be **Only read**: otherwise PowerClimate would send it setpoints, and a
 thermostat with a schedule counts those as a manual change and leaves its
-schedule. The setup refuses that combination, and suggests Only read for such
-a thermostat.
+schedule. The heat pump selection refuses that combination, and suggests Only
+read for such a thermostat.
 
 Later changes go through the hub's **Configure** button: **Edit setup** (name,
 room sensors, thermostats to follow the target from and devices), **Advanced

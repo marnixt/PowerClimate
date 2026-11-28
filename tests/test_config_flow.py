@@ -15,6 +15,7 @@ from custom_components.powerclimate.config_flow import (
 )
 from custom_components.powerclimate.config_flow_handlers import (
     FIELD_AIR_CLIMATES,
+    FIELD_OBSERVED_CLIMATES,
     FIELD_WATER_CLIMATE,
 )
 from custom_components.powerclimate.const import (
@@ -227,26 +228,33 @@ class TestTargetSourceAndRole:
             "mirrors": {CONF_MIRROR_CLIMATE_ENTITIES: [entity_id]},
         }
         asyncio.run(flow.async_step_user(following))
-        asyncio.run(
-            flow.async_step_select_devices({FIELD_WATER_CLIMATE: entity_id})
-        )
         return flow
 
     def test_a_controlled_heat_pump_that_sets_the_target_is_refused(self):
         flow = self._flow_following("climate.tado")
 
-        result = asyncio.run(flow.async_step_water_device(WATER_INPUT))
+        result = asyncio.run(
+            flow.async_step_select_devices({FIELD_WATER_CLIMATE: "climate.tado"})
+        )
 
-        assert result["type"] == "form"
-        assert result["step_id"] == "water_device"
+        assert result["step_id"] == "select_devices"
         assert result["errors"] == {"base": "target_source_controlled"}
 
-    def test_it_is_accepted_when_only_read(self):
+    def test_only_read_leads_to_a_page_with_sensors_only(self):
         flow = self._flow_following("climate.tado")
 
         result = asyncio.run(
-            flow.async_step_water_device({**WATER_INPUT, CONF_CONTROL_MODE: "observe"})
+            flow.async_step_select_devices(
+                {
+                    FIELD_WATER_CLIMATE: "climate.tado",
+                    FIELD_OBSERVED_CLIMATES: ["climate.tado"],
+                }
+            )
         )
+        assert result["step_id"] == "water_device"
+        assert set(result["data_schema"].schema) == {"sensors"}
+
+        result = asyncio.run(flow.async_step_water_device(WATER_INPUT))
 
         assert result["type"] == "create_entry"
         assert result["data"][CONF_DEVICES][0][CONF_CONTROL_MODE] == "observe"
@@ -259,21 +267,3 @@ class TestTargetSourceAndRole:
         result = asyncio.run(flow.async_step_air_device(AIR_INPUT))
 
         assert result["data"][CONF_DEVICES][0][CONF_CONTROL_MODE] == "controlled"
-
-    def test_only_read_is_suggested_for_a_new_heat_pump_that_sets_the_target(self):
-        flow = self._flow_following("climate.tado")
-
-        controlled = {CONF_CONTROL_MODE: "controlled"}
-        suggested = flow._suggest_role(dict(controlled), "climate.tado", None, None)
-        kept = flow._suggest_role(
-            {CONF_CONTROL_MODE: "controlled"},
-            "climate.tado",
-            {CONF_CONTROL_MODE: "controlled"},
-            None,
-        )
-        other = flow._suggest_role(dict(controlled), "climate.airco", None, None)
-
-        assert suggested[CONF_CONTROL_MODE] == "observe"
-        # A stored choice is shown as it is, so the conflict check explains it.
-        assert kept[CONF_CONTROL_MODE] == "controlled"
-        assert other[CONF_CONTROL_MODE] == "controlled"

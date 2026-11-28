@@ -44,6 +44,15 @@
             "data_description": {
               "air_climate_entity_ids": "Select one or more air-to-air heat pumps. These act as assist devices."
             }
+          },
+          "observed": {
+            "name": "👁️ Only read",
+            "data": {
+              "observed_climate_entity_ids": "Heat pumps PowerClimate only reads (optional)"
+            },
+            "data_description": {
+              "observed_climate_entity_ids": "Of the heat pumps selected above, choose the ones PowerClimate sends nothing to, in any preset. It only uses their readings (supply temperature, power, whether they run). Their page then asks for the sensors only. Choose a thermostat whose schedule people use, such as one you follow the target from."
+            }
           }
         }
       },
@@ -61,7 +70,6 @@
           "control": {
             "name": "Control behavior",
             "data": {
-              "control_mode": "Role",
               "lower_setpoint_offset_heating": "Lower setpoint offset — heating (°C)",
               "upper_setpoint_offset_heating": "Upper setpoint offset — heating (°C)",
               "allow_on_off_control": "Allow PowerClimate to turn device on and off",
@@ -70,7 +78,6 @@
               "room_control_td_minutes": "Room control derivative time"
             },
             "data_description": {
-              "control_mode": "Controlled: PowerClimate sends this heat pump setpoints (and modes, with on/off control). Only read: PowerClimate sends it nothing, in any preset, and only uses its readings (supply temperature, power, whether it runs); its offsets, on/off control and room control are then ignored. Choose Only read for a thermostat whose schedule people use.",
               "lower_setpoint_offset_heating": "Minimal-heat mode target = current temp + lower offset (typically negative).",
               "upper_setpoint_offset_heating": "Setpoint-heat mode ceiling = current temp + upper offset.",
               "allow_on_off_control": "When enabled, PowerClimate can automatically turn this heat pump on or off based on system needs.",
@@ -116,7 +123,6 @@
           "control": {
             "name": "Control behavior",
             "data": {
-              "control_mode": "Role",
               "allow_on_off_control": "Allow PowerClimate to turn device on and off",
               "room_control": "Room control (Comfort preset)",
               "room_control_ti_minutes": "Room control integral time",
@@ -124,7 +130,6 @@
               "room_control_td_minutes": "Room control derivative time"
             },
             "data_description": {
-              "control_mode": "Controlled: PowerClimate sends this heat pump setpoints (and modes, with on/off control). Only read: PowerClimate sends it nothing, in any preset, and only uses its readings (supply temperature, power, whether it runs); its offsets, on/off control and room control are then ignored. Choose Only read for a thermostat whose schedule people use.",
               "allow_on_off_control": "When enabled, PowerClimate can automatically turn this heat pump on or off based on system needs.",
               "room_control": "In the Comfort preset this heat pump gets the room error PowerClimate measures, relative to the temperature it measures itself, and its setpoint rises while a shortage lasts, within the heating offsets. Heating only. The Comfort preset appears once a heat pump has this on.",
               "room_control_ti_minutes": "Time in which the integral adds the room error once more; shorter pushes harder, longer is calmer (default: 10 minutes). The integral starts afresh each time the pump turns on or comes back from minimal.",
@@ -144,7 +149,8 @@
       "invalid_offsets": "Lower offset must be less than or equal to upper offset.",
       "invalid_setpoint_range": "Minimum temperature must be lower than maximum temperature.",
       "invalid_eta_thresholds": "The OFF ETA threshold must be lower than the ON ETA threshold.",
-      "target_source_controlled": "This thermostat sets PowerClimate's target (Follow target from thermostat) and is also controlled. PowerClimate would then overwrite its schedule. Set its role to Only read, or stop following it."
+      "target_source_controlled": "A thermostat you follow the target from is selected as a heat pump but is not Only read. PowerClimate would then overwrite its schedule. Add it to Only read, or stop following it.",
+      "only_read_not_selected": "Only read can only hold heat pumps selected above."
     },
     "abort": {
       "already_configured": "A PowerClimate entry with this name is already configured."
@@ -204,6 +210,15 @@
             "data_description": {
               "air_climate_entity_ids": "Select one or more air-to-air heat pumps. These act as assist devices."
             }
+          },
+          "observed": {
+            "name": "👁️ Only read",
+            "data": {
+              "observed_climate_entity_ids": "Heat pumps PowerClimate only reads (optional)"
+            },
+            "data_description": {
+              "observed_climate_entity_ids": "Of the heat pumps selected above, choose the ones PowerClimate sends nothing to, in any preset. It only uses their readings (supply temperature, power, whether they run). Their page then asks for the sensors only. Choose a thermostat whose schedule people use, such as one you follow the target from."
+            }
           }
         }
       },
@@ -221,7 +236,6 @@
           "control": {
             "name": "Control behavior",
             "data": {
-              "control_mode": "Role",
               "lower_setpoint_offset_heating": "Lower setpoint offset — heating (°C)",
               "upper_setpoint_offset_heating": "Upper setpoint offset — heating (°C)",
               "allow_on_off_control": "Allow PowerClimate to turn device on and off",
@@ -230,7 +244,6 @@
               "room_control_td_minutes": "Room control derivative time"
             },
             "data_description": {
-              "control_mode": "Controlled: PowerClimate sends this heat pump setpoints (and modes, with on/off control). Only read: PowerClimate sends it nothing, in any preset, and only uses its readings (supply temperature, power, whether it runs); its offsets, on/off control and room control are then ignored. Choose Only read for a thermostat whose schedule people use.",
               "lower_setpoint_offset_heating": "Minimal-heat mode target = current temp + lower offset (typically negative).",
               "upper_setpoint_offset_heating": "Setpoint-heat mode ceiling = current temp + upper offset.",
               "allow_on_off_control": "When enabled, PowerClimate can automatically turn this heat pump on or off based on system needs.",
@@ -276,7 +289,6 @@
           "control": {
             "name": "Control behavior",
             "data": {
-              "control_mode": "Role",
               "allow_on_off_control": "Allow PowerClimate to turn device on and off",
               "room_control": "Room control (Comfort preset)",
               "room_control_ti_minutes": "Room control integral time",
@@ -284,7 +296,6 @@
               "room_control_td_minutes": "Room control derivative time"
             },
             "data_description": {
-              "control_mode": "Controlled: PowerClimate sends this heat pump setpoints (and modes, with on/off control). Only read: PowerClimate sends it nothing, in any preset, and only uses its readings (supply temperature, power, whether it runs); its offsets, on/off control and room control are then ignored. Choose Only read for a thermostat whose schedule people use.",
               "allow_on_off_control": "When enabled, PowerClimate can automatically turn this heat pump on or off based on system needs.",
               "room_control": "In the Comfort preset this heat pump gets the room error PowerClimate measures, relative to the temperature it measures itself, and its setpoint rises while a shortage lasts, within the heating offsets. Heating only. The Comfort preset appears once a heat pump has this on.",
               "room_control_ti_minutes": "Time in which the integral adds the room error once more; shorter pushes harder, longer is calmer (default: 10 minutes). The integral starts afresh each time the pump turns on or comes back from minimal.",
@@ -365,7 +376,8 @@
       "invalid_offsets": "Lower offset must be less than or equal to upper offset.",
       "invalid_setpoint_range": "Minimum temperature must be lower than maximum temperature.",
       "invalid_eta_thresholds": "The OFF ETA threshold must be lower than the ON ETA threshold.",
-      "target_source_controlled": "This thermostat sets PowerClimate's target (Follow target from thermostat) and is also controlled. PowerClimate would then overwrite its schedule. Set its role to Only read, or stop following it."
+      "target_source_controlled": "A thermostat you follow the target from is selected as a heat pump but is not Only read. PowerClimate would then overwrite its schedule. Add it to Only read, or stop following it.",
+      "only_read_not_selected": "Only read can only hold heat pumps selected above."
     }
   },
   "entity": {
@@ -415,14 +427,6 @@
       },
       "room_correction": {
         "name": "{label} Room Correction"
-      }
-    }
-  },
-  "selector": {
-    "control_mode": {
-      "options": {
-        "controlled": "Controlled",
-        "observe": "Only read"
       }
     }
   }

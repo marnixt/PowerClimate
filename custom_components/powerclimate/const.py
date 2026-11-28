@@ -47,7 +47,6 @@ CONF_ALLOW_ON_OFF_CONTROL = "allow_on_off_control"
 CONF_CONTROL_MODE = "control_mode"
 CONTROL_MODE_CONTROLLED = "controlled"
 CONTROL_MODE_OBSERVE = "observe"
-CONTROL_MODES = (CONTROL_MODE_CONTROLLED, CONTROL_MODE_OBSERVE)
 
 # Device role values
 DEVICE_ROLE_WATER = "water"

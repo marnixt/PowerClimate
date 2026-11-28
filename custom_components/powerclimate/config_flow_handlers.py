@@ -39,7 +39,7 @@ from .const import (
     CONF_UPPER_SETPOINT_OFFSET_HEATING,
     CONF_WATER_SENSOR,
     CONTROL_MODE_CONTROLLED,
-    CONTROL_MODES,
+    CONTROL_MODE_OBSERVE,
     DEFAULT_ENTRY_NAME,
     DEFAULT_LOWER_SETPOINT_OFFSET_ASSIST,
     DEFAULT_LOWER_SETPOINT_OFFSET_COOLING,
@@ -68,6 +68,8 @@ from .utils import parse_offset_with_default as parse_offset
 # Field names for UI toggles (not stored in data)
 FIELD_WATER_CLIMATE = "water_climate_entity_id"
 FIELD_AIR_CLIMATES = "air_climate_entity_ids"
+# Heat pumps among the selected ones that PowerClimate only reads.
+FIELD_OBSERVED_CLIMATES = "observed_climate_entity_ids"
 
 
 # --- Utility Functions ---
@@ -98,25 +100,6 @@ def ti_minutes_selector() -> Any:
     return selector(
         {"number": {"min": 5, "max": 240, "step": 1, "unit_of_measurement": "min"}}
     )
-
-
-def control_mode_selector() -> Any:
-    """Create a selector for what PowerClimate does with a heat pump."""
-    return selector(
-        {
-            "select": {
-                "options": list(CONTROL_MODES),
-                "mode": "list",
-                "translation_key": "control_mode",
-            }
-        }
-    )
-
-
-def control_mode_input(user_input: dict[str, Any]) -> str:
-    """Return the submitted control mode; anything unknown means controlled."""
-    value = user_input.get(CONF_CONTROL_MODE)
-    return value if value in CONTROL_MODES else CONTROL_MODE_CONTROLLED
 
 
 def td_minutes_selector() -> Any:
@@ -420,8 +403,14 @@ def select_devices_defaults(
     air_devices: list[dict[str, Any]],
     user_input: dict[str, Any] | None,
     mirror_entities: list[str] | None = None,
+    follow_entities: list[str] | None = None,
 ) -> dict[str, Any]:
-    """Build defaults for the device selection step."""
+    """Build defaults for the device selection step.
+
+    mirror_entities: a new setup preselects the first one as water heat pump.
+    follow_entities: thermostats the target is followed from; one that is
+    preselected as a heat pump is suggested as Only read.
+    """
     defaults: dict[str, Any] = {}
 
     if water_device:
@@ -433,6 +422,19 @@ def select_devices_defaults(
         defaults[FIELD_AIR_CLIMATES] = [
             d.get(CONF_CLIMATE_ENTITY) for d in air_devices if d.get(CONF_CLIMATE_ENTITY)
         ]
+
+    stored = [d for d in [water_device, *air_devices] if d]
+    observed = [
+        d[CONF_CLIMATE_ENTITY]
+        for d in stored
+        if d.get(CONF_CONTROL_MODE) == CONTROL_MODE_OBSERVE and d.get(CONF_CLIMATE_ENTITY)
+    ]
+    preselected = {defaults.get(FIELD_WATER_CLIMATE), *defaults.get(FIELD_AIR_CLIMATES, [])}
+    for entity_id in follow_entities or []:
+        if entity_id in preselected and entity_id not in observed:
+            observed.append(entity_id)
+    if observed:
+        defaults[FIELD_OBSERVED_CLIMATES] = observed
 
     if user_input:
         defaults.update(user_input)
@@ -452,11 +454,17 @@ def build_select_devices_schema(defaults: dict[str, Any]) -> vol.Schema:
         ((FIELD_AIR_CLIMATES, entity_selector("climate", multiple=True)),),
         clearable=True,
     )
+    observed_fields = build_fields(
+        defaults,
+        ((FIELD_OBSERVED_CLIMATES, entity_selector("climate", multiple=True)),),
+        clearable=True,
+    )
 
     return sectioned_schema(
         (
             ("water_device", water_fields, False),
             ("air_devices", air_fields, False),
+            ("observed", observed_fields, False),
         )
     )
 
@@ -498,11 +506,35 @@ def process_select_devices_input(
     return water_entity, air_entities, errors
 
 
+def process_observed_input(
+    user_input: dict[str, Any],
+    water_entity: str | None,
+    air_entities: list[str],
+    follow_entities: list[str],
+) -> tuple[set[str], dict[str, str]]:
+    """Return the selected heat pumps PowerClimate only reads.
+
+    A heat pump that is a thermostat the target is followed from must be one
+    of them: PowerClimate would otherwise send it setpoints, and a thermostat
+    with a schedule counts those as a manual change and leaves its schedule.
+    """
+    selected = {water_entity, *air_entities} - {None}
+    observed = {
+        str(entity_id).strip()
+        for entity_id in user_input.get(FIELD_OBSERVED_CLIMATES) or []
+        if str(entity_id).strip()
+    }
+    if observed - selected:
+        return observed, {"base": "only_read_not_selected"}
+    if any(entity_id in selected - observed for entity_id in follow_entities):
+        return observed, {"base": "target_source_controlled"}
+    return observed, {}
+
+
 # --- Water Device Configuration Step ---
 
 
 WATER_DEVICE_DEFAULTS: dict[str, Any] = {
-    CONF_CONTROL_MODE: CONTROL_MODE_CONTROLLED,
     CONF_ENERGY_SENSOR: None,
     CONF_WATER_SENSOR: None,
     CONF_LOWER_SETPOINT_OFFSET_HEATING: DEFAULT_LOWER_SETPOINT_OFFSET_HP1,
@@ -514,7 +546,6 @@ WATER_DEVICE_DEFAULTS: dict[str, Any] = {
 }
 
 AIR_DEVICE_DEFAULTS: dict[str, Any] = {
-    CONF_CONTROL_MODE: CONTROL_MODE_CONTROLLED,
     CONF_ENERGY_SENSOR: None,
     CONF_LOWER_SETPOINT_OFFSET_HEATING: DEFAULT_LOWER_SETPOINT_OFFSET_ASSIST,
     CONF_UPPER_SETPOINT_OFFSET_HEATING: DEFAULT_UPPER_SETPOINT_OFFSET_ASSIST,
@@ -552,8 +583,14 @@ def water_device_defaults(
     return device_form_defaults(WATER_DEVICE_DEFAULTS, existing_device, user_input)
 
 
-def build_water_device_schema(defaults: dict[str, Any]) -> vol.Schema:
-    """Build schema for water device configuration."""
+def build_water_device_schema(
+    defaults: dict[str, Any], observed: bool = False
+) -> vol.Schema:
+    """Build schema for water device configuration.
+
+    A heat pump PowerClimate only reads gets its sensors only: offsets, on/off
+    control and room control would do nothing.
+    """
     sensor_fields = build_fields(
         defaults,
         (
@@ -562,10 +599,11 @@ def build_water_device_schema(defaults: dict[str, Any]) -> vol.Schema:
         ),
         required=True,
     )
+    if observed:
+        return sectioned_schema((("sensors", sensor_fields, False),))
     control_fields = build_fields(
         defaults,
         (
-            (CONF_CONTROL_MODE, control_mode_selector()),
             (CONF_LOWER_SETPOINT_OFFSET_HEATING, lower_offset_selector()),
             (CONF_UPPER_SETPOINT_OFFSET_HEATING, upper_offset_selector()),
             (CONF_ALLOW_ON_OFF_CONTROL, bool),
@@ -582,6 +620,7 @@ def process_water_device_input(
     user_input: dict[str, Any],
     climate_entity: str,
     used_ids: set[str],
+    observed: bool = False,
 ) -> tuple[dict[str, Any] | None, dict[str, str]]:
     """Process water device configuration input.
 
@@ -597,6 +636,19 @@ def process_water_device_input(
     water_sensor = user_input.get(CONF_WATER_SENSOR)
     if not water_sensor:
         errors[CONF_WATER_SENSOR] = "required"
+
+    if observed:
+        if errors:
+            return None, errors
+        return {
+            CONF_DEVICE_ID: generate_device_id(climate_entity, used_ids),
+            CONF_DEVICE_NAME: generate_device_name(climate_entity),
+            CONF_DEVICE_ROLE: DEVICE_ROLE_WATER,
+            CONF_CLIMATE_ENTITY: climate_entity,
+            CONF_ENERGY_SENSOR: energy_sensor,
+            CONF_WATER_SENSOR: water_sensor,
+            CONF_CONTROL_MODE: CONTROL_MODE_OBSERVE,
+        }, {}
 
     lower_offset, upper_offset = parse_offset_pair(
         user_input,
@@ -619,7 +671,7 @@ def process_water_device_input(
         CONF_CLIMATE_ENTITY: climate_entity,
         CONF_ENERGY_SENSOR: energy_sensor,
         CONF_WATER_SENSOR: water_sensor,
-        CONF_CONTROL_MODE: control_mode_input(user_input),
+        CONF_CONTROL_MODE: CONTROL_MODE_CONTROLLED,
         CONF_ALLOW_ON_OFF_CONTROL: bool(
             user_input.get(CONF_ALLOW_ON_OFF_CONTROL, False)
         ),
@@ -646,13 +698,20 @@ def air_device_defaults(
     return device_form_defaults(AIR_DEVICE_DEFAULTS, existing_device, user_input)
 
 
-def build_air_device_schema(defaults: dict[str, Any]) -> vol.Schema:
-    """Build schema for air device configuration."""
+def build_air_device_schema(
+    defaults: dict[str, Any], observed: bool = False
+) -> vol.Schema:
+    """Build schema for air device configuration.
+
+    A heat pump PowerClimate only reads gets its power sensor only.
+    """
     energy_fields = build_fields(
         defaults,
         ((CONF_ENERGY_SENSOR, entity_selector("sensor")),),
         required=True,
     )
+    if observed:
+        return sectioned_schema((("energy", energy_fields, False),))
     heating_fields = build_fields(
         defaults,
         (
@@ -670,11 +729,7 @@ def build_air_device_schema(defaults: dict[str, Any]) -> vol.Schema:
     control_fields = {
         **build_fields(
             defaults,
-            (
-                (CONF_CONTROL_MODE, control_mode_selector()),
-                (CONF_ALLOW_ON_OFF_CONTROL, bool),
-                *room_control_fields(),
-            ),
+            ((CONF_ALLOW_ON_OFF_CONTROL, bool), *room_control_fields()),
         ),
         **build_fields(
             defaults,
@@ -697,6 +752,7 @@ def process_air_device_input(
     user_input: dict[str, Any],
     climate_entity: str,
     used_ids: set[str],
+    observed: bool = False,
 ) -> tuple[dict[str, Any] | None, dict[str, str]]:
     """Process air device configuration input.
 
@@ -708,6 +764,18 @@ def process_air_device_input(
     energy_sensor = user_input.get(CONF_ENERGY_SENSOR)
     if not energy_sensor:
         errors[CONF_ENERGY_SENSOR] = "required"
+
+    if observed:
+        if errors:
+            return None, errors
+        return {
+            CONF_DEVICE_ID: generate_device_id(climate_entity, used_ids),
+            CONF_DEVICE_NAME: generate_device_name(climate_entity),
+            CONF_DEVICE_ROLE: DEVICE_ROLE_AIR,
+            CONF_CLIMATE_ENTITY: climate_entity,
+            CONF_ENERGY_SENSOR: energy_sensor,
+            CONF_CONTROL_MODE: CONTROL_MODE_OBSERVE,
+        }, {}
 
     lower_h, upper_h = parse_offset_pair(
         user_input,
@@ -736,7 +804,7 @@ def process_air_device_input(
         CONF_DEVICE_ROLE: DEVICE_ROLE_AIR,
         CONF_CLIMATE_ENTITY: climate_entity,
         CONF_ENERGY_SENSOR: energy_sensor,
-        CONF_CONTROL_MODE: control_mode_input(user_input),
+        CONF_CONTROL_MODE: CONTROL_MODE_CONTROLLED,
         CONF_ALLOW_ON_OFF_CONTROL: bool(
             user_input.get(CONF_ALLOW_ON_OFF_CONTROL, False)
         ),

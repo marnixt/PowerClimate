@@ -27,6 +27,7 @@ from .config_flow_handlers import (
     process_air_device_input,
     process_experimental_input,
     process_global_input,
+    process_observed_input,
     process_select_devices_input,
     process_water_device_input,
     select_devices_defaults,
@@ -36,12 +37,10 @@ from .config_flow_handlers import (
 )
 from .const import (
     CONF_CLIMATE_ENTITY,
-    CONF_CONTROL_MODE,
     CONF_DEVICE_ID,
     CONF_DEVICES,
     CONF_ENTRY_NAME,
     CONF_MIRROR_CLIMATE_ENTITIES,
-    CONTROL_MODE_OBSERVE,
     DEFAULT_ENTRY_NAME,
     DOMAIN,
 )
@@ -56,6 +55,8 @@ def _initialize_device_state(flow: Any) -> None:
     flow._air_devices = []
     flow._air_device_index = 0
     flow._used_ids = set()
+    # Selected heat pumps PowerClimate only reads.
+    flow._observed = set()
 
 
 class _DeviceFlowMixin:
@@ -75,40 +76,9 @@ class _DeviceFlowMixin:
     async def _finish_device_flow(self) -> config_entries.ConfigFlowResult:
         raise NotImplementedError
 
-    def _target_conflict(self, device: dict[str, Any]) -> dict[str, str]:
-        """Refuse a heat pump that sets the target and is also controlled.
-
-        A thermostat PowerClimate takes its target from (its schedule, app or
-        buttons) would get PowerClimate's setpoints back, and a thermostat
-        with a schedule counts those as a manual change and leaves it. Such a
-        heat pump must be one PowerClimate only reads.
-        """
-        if (
-            device.get(CONF_CLIMATE_ENTITY) in self._target_sources()
-            and device.get(CONF_CONTROL_MODE) != CONTROL_MODE_OBSERVE
-        ):
-            return {"base": "target_source_controlled"}
-        return {}
-
     def _target_sources(self) -> list[str]:
         """Return the thermostats PowerClimate takes its target from."""
         return list(self._entry_data.get(CONF_MIRROR_CLIMATE_ENTITIES) or [])
-
-    def _suggest_role(
-        self,
-        defaults: dict[str, Any],
-        climate_entity: str | None,
-        existing: dict[str, Any] | None,
-        user_input: dict[str, Any] | None,
-    ) -> dict[str, Any]:
-        """Suggest Only read for a new heat pump that sets the target."""
-        if (
-            user_input is None
-            and climate_entity in self._target_sources()
-            and not (existing or {}).get(CONF_CONTROL_MODE)
-        ):
-            defaults[CONF_CONTROL_MODE] = CONTROL_MODE_OBSERVE
-        return defaults
 
     async def async_step_select_devices(
         self, user_input: dict[str, Any] | None = None
@@ -122,6 +92,11 @@ class _DeviceFlowMixin:
                 user_input
             )
             if not errors:
+                observed, errors = process_observed_input(
+                    user_input, water_entity, air_entities, self._target_sources()
+                )
+            if not errors:
+                self._observed = observed
                 self._water_entity = water_entity
                 self._air_entities = air_entities
                 self._air_device_index = 0
@@ -153,9 +128,8 @@ class _DeviceFlowMixin:
                 user_input,
                 self._water_entity,
                 self._used_ids,
+                observed=self._water_entity in self._observed,
             )
-            if not errors and device:
-                errors = self._target_conflict(device)
             if not errors and device:
                 self._water_device = device
                 self._used_ids.add(device[CONF_DEVICE_ID])
@@ -164,13 +138,10 @@ class _DeviceFlowMixin:
                     return await self.async_step_air_device()
                 return await self._finish_device_flow()
 
-        defaults = self._suggest_role(
-            water_device_defaults(existing, user_input),
-            self._water_entity,
-            existing,
-            user_input,
+        defaults = water_device_defaults(existing, user_input)
+        schema = build_water_device_schema(
+            defaults, observed=self._water_entity in self._observed
         )
-        schema = build_water_device_schema(defaults)
         return self.async_show_form(
             step_id="water_device",
             data_schema=schema,
@@ -195,9 +166,8 @@ class _DeviceFlowMixin:
                 user_input,
                 current_entity,
                 self._used_ids,
+                observed=current_entity in self._observed,
             )
-            if not errors and device:
-                errors = self._target_conflict(device)
             if not errors and device:
                 self._air_devices.append(device)
                 self._used_ids.add(device[CONF_DEVICE_ID])
@@ -207,13 +177,10 @@ class _DeviceFlowMixin:
                     return await self.async_step_air_device()
                 return await self._finish_device_flow()
 
-        defaults = self._suggest_role(
-            air_device_defaults(existing, user_input),
-            current_entity,
-            existing,
-            user_input,
+        defaults = air_device_defaults(existing, user_input)
+        schema = build_air_device_schema(
+            defaults, observed=current_entity in self._observed
         )
-        schema = build_air_device_schema(defaults)
         hp_number = self._air_device_index + 1
         if self._water_device:
             hp_number += 1
@@ -246,12 +213,13 @@ class PowerClimateConfigFlow(_DeviceFlowMixin, config_entries.ConfigFlow, domain
     def _select_devices_defaults(
         self, user_input: dict[str, Any] | None
     ) -> dict[str, Any]:
-        mirror_entities = self._entry_data.get(CONF_MIRROR_CLIMATE_ENTITIES) or []
+        mirror_entities = self._target_sources()
         return select_devices_defaults(
             None,
             [],
             user_input,
             mirror_entities=mirror_entities,
+            follow_entities=mirror_entities,
         )
 
     def _existing_water_device(self) -> dict[str, Any] | None:
@@ -345,7 +313,12 @@ class PowerClimateOptionsFlowHandler(_DeviceFlowMixin, config_entries.OptionsFlo
     ) -> dict[str, Any]:
         # Only the stored devices: suggesting a mirror as the water heat pump
         # would bring back a water device the user just removed.
-        return select_devices_defaults(self._base_water, self._base_air, user_input)
+        return select_devices_defaults(
+            self._base_water,
+            self._base_air,
+            user_input,
+            follow_entities=self._target_sources(),
+        )
 
     def _existing_water_device(self) -> dict[str, Any] | None:
         if (

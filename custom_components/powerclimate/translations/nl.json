@@ -44,6 +44,15 @@
             "data_description": {
               "air_climate_entity_ids": "Kies een of meer lucht-luchtwarmtepompen. Deze springen bij als assist-apparaat."
             }
+          },
+          "observed": {
+            "name": "👁️ Alleen meten",
+            "data": {
+              "observed_climate_entity_ids": "Warmtepompen die PowerClimate alleen leest (optioneel)"
+            },
+            "data_description": {
+              "observed_climate_entity_ids": "Kies van de warmtepompen hierboven welke PowerClimate niets stuurt, in geen enkele preset. Hij gebruikt alleen hun metingen (aanvoertemperatuur, vermogen, of ze draaien). Hun pagina vraagt dan alleen de sensoren. Kies een thermostaat waarvan mensen het schema gebruiken, zoals een waarvan je het doel volgt."
+            }
           }
         }
       },
@@ -61,7 +70,6 @@
           "control": {
             "name": "Regelgedrag",
             "data": {
-              "control_mode": "Rol",
               "lower_setpoint_offset_heating": "Onderste setpoint-offset — verwarmen (°C)",
               "upper_setpoint_offset_heating": "Bovenste setpoint-offset — verwarmen (°C)",
               "allow_on_off_control": "PowerClimate mag het apparaat aan- en uitzetten",
@@ -70,7 +78,6 @@
               "room_control_td_minutes": "Vooruitkijktijd kamerregeling"
             },
             "data_description": {
-              "control_mode": "Gestuurd: PowerClimate stuurt deze warmtepomp setpoints (en standen, met aan/uit-regeling). Alleen meten: PowerClimate stuurt hem niets, in geen enkele preset, en gebruikt alleen zijn metingen (aanvoertemperatuur, vermogen, of hij draait); offsets, aan/uit-regeling en kamerregeling worden dan genegeerd. Kies Alleen meten voor een thermostaat waarvan mensen het schema gebruiken.",
               "lower_setpoint_offset_heating": "Doel in minimaal-verwarmen-modus = huidige temperatuur + onderste offset (meestal negatief).",
               "upper_setpoint_offset_heating": "Maximum in setpoint-verwarmen-modus = huidige temperatuur + bovenste offset.",
               "allow_on_off_control": "Als dit aan staat, zet PowerClimate deze warmtepomp automatisch aan of uit wanneer het systeem dat nodig heeft.",
@@ -116,7 +123,6 @@
           "control": {
             "name": "Regelgedrag",
             "data": {
-              "control_mode": "Rol",
               "allow_on_off_control": "PowerClimate mag het apparaat aan- en uitzetten",
               "room_control": "Kamerregeling (Comfort-preset)",
               "room_control_ti_minutes": "Integratietijd kamerregeling",
@@ -124,7 +130,6 @@
               "room_control_td_minutes": "Vooruitkijktijd kamerregeling"
             },
             "data_description": {
-              "control_mode": "Gestuurd: PowerClimate stuurt deze warmtepomp setpoints (en standen, met aan/uit-regeling). Alleen meten: PowerClimate stuurt hem niets, in geen enkele preset, en gebruikt alleen zijn metingen (aanvoertemperatuur, vermogen, of hij draait); offsets, aan/uit-regeling en kamerregeling worden dan genegeerd. Kies Alleen meten voor een thermostaat waarvan mensen het schema gebruiken.",
               "allow_on_off_control": "Als dit aan staat, zet PowerClimate deze warmtepomp automatisch aan of uit wanneer het systeem dat nodig heeft.",
               "room_control": "In de Comfort-preset krijgt deze warmtepomp de kamerafwijking die PowerClimate meet, ten opzichte van de temperatuur die hij zelf meet, en stijgt het setpoint zolang een tekort aanhoudt, binnen de verwarmingsoffsets. Alleen bij verwarmen. De Comfort-preset verschijnt zodra een warmtepomp dit aan heeft.",
               "room_control_ti_minutes": "Tijd waarin het integrerende deel de kamerafwijking nog eens toevoegt; korter duwt harder, langer is rustiger (standaard: 10 minuten). Het integrerende deel begint opnieuw elke keer dat de pomp aangaat of uit minimaal terugkomt.",
@@ -144,7 +149,8 @@
       "invalid_offsets": "De onderste offset moet kleiner dan of gelijk aan de bovenste offset zijn.",
       "invalid_setpoint_range": "De minimumtemperatuur moet lager zijn dan de maximumtemperatuur.",
       "invalid_eta_thresholds": "De ETA-drempel voor UIT moet lager zijn dan de ETA-drempel voor AAN.",
-      "target_source_controlled": "Deze thermostaat bepaalt het doel van PowerClimate (Doel volgen van thermostaat) en wordt ook gestuurd. PowerClimate zou dan zijn schema overschrijven. Zet de rol op Alleen meten, of volg hem niet meer."
+      "target_source_controlled": "Een thermostaat waarvan je het doel volgt, is gekozen als warmtepomp maar staat niet bij Alleen meten. PowerClimate zou dan zijn schema overschrijven. Zet hem bij Alleen meten, of volg hem niet meer.",
+      "only_read_not_selected": "Alleen meten kan alleen warmtepompen bevatten die hierboven gekozen zijn."
     },
     "abort": {
       "already_configured": "Er is al een PowerClimate-integratie met deze naam."
@@ -204,6 +210,15 @@
             "data_description": {
               "air_climate_entity_ids": "Kies een of meer lucht-luchtwarmtepompen. Deze springen bij als assist-apparaat."
             }
+          },
+          "observed": {
+            "name": "👁️ Alleen meten",
+            "data": {
+              "observed_climate_entity_ids": "Warmtepompen die PowerClimate alleen leest (optioneel)"
+            },
+            "data_description": {
+              "observed_climate_entity_ids": "Kies van de warmtepompen hierboven welke PowerClimate niets stuurt, in geen enkele preset. Hij gebruikt alleen hun metingen (aanvoertemperatuur, vermogen, of ze draaien). Hun pagina vraagt dan alleen de sensoren. Kies een thermostaat waarvan mensen het schema gebruiken, zoals een waarvan je het doel volgt."
+            }
           }
         }
       },
@@ -221,7 +236,6 @@
           "control": {
             "name": "Regelgedrag",
             "data": {
-              "control_mode": "Rol",
               "lower_setpoint_offset_heating": "Onderste setpoint-offset — verwarmen (°C)",
               "upper_setpoint_offset_heating": "Bovenste setpoint-offset — verwarmen (°C)",
               "allow_on_off_control": "PowerClimate mag het apparaat aan- en uitzetten",
@@ -230,7 +244,6 @@
               "room_control_td_minutes": "Vooruitkijktijd kamerregeling"
             },
             "data_description": {
-              "control_mode": "Gestuurd: PowerClimate stuurt deze warmtepomp setpoints (en standen, met aan/uit-regeling). Alleen meten: PowerClimate stuurt hem niets, in geen enkele preset, en gebruikt alleen zijn metingen (aanvoertemperatuur, vermogen, of hij draait); offsets, aan/uit-regeling en kamerregeling worden dan genegeerd. Kies Alleen meten voor een thermostaat waarvan mensen het schema gebruiken.",
               "lower_setpoint_offset_heating": "Doel in minimaal-verwarmen-modus = huidige temperatuur + onderste offset (meestal negatief).",
               "upper_setpoint_offset_heating": "Maximum in setpoint-verwarmen-modus = huidige temperatuur + bovenste offset.",
               "allow_on_off_control": "Als dit aan staat, zet PowerClimate deze warmtepomp automatisch aan of uit wanneer het systeem dat nodig heeft.",
@@ -276,7 +289,6 @@
           "control": {
             "name": "Regelgedrag",
             "data": {
-              "control_mode": "Rol",
               "allow_on_off_control": "PowerClimate mag het apparaat aan- en uitzetten",
               "room_control": "Kamerregeling (Comfort-preset)",
               "room_control_ti_minutes": "Integratietijd kamerregeling",
@@ -284,7 +296,6 @@
               "room_control_td_minutes": "Vooruitkijktijd kamerregeling"
             },
             "data_description": {
-              "control_mode": "Gestuurd: PowerClimate stuurt deze warmtepomp setpoints (en standen, met aan/uit-regeling). Alleen meten: PowerClimate stuurt hem niets, in geen enkele preset, en gebruikt alleen zijn metingen (aanvoertemperatuur, vermogen, of hij draait); offsets, aan/uit-regeling en kamerregeling worden dan genegeerd. Kies Alleen meten voor een thermostaat waarvan mensen het schema gebruiken.",
               "allow_on_off_control": "Als dit aan staat, zet PowerClimate deze warmtepomp automatisch aan of uit wanneer het systeem dat nodig heeft.",
               "room_control": "In de Comfort-preset krijgt deze warmtepomp de kamerafwijking die PowerClimate meet, ten opzichte van de temperatuur die hij zelf meet, en stijgt het setpoint zolang een tekort aanhoudt, binnen de verwarmingsoffsets. Alleen bij verwarmen. De Comfort-preset verschijnt zodra een warmtepomp dit aan heeft.",
               "room_control_ti_minutes": "Tijd waarin het integrerende deel de kamerafwijking nog eens toevoegt; korter duwt harder, langer is rustiger (standaard: 10 minuten). Het integrerende deel begint opnieuw elke keer dat de pomp aangaat of uit minimaal terugkomt.",
@@ -365,7 +376,8 @@
       "invalid_offsets": "De onderste offset moet kleiner dan of gelijk aan de bovenste offset zijn.",
       "invalid_setpoint_range": "De minimumtemperatuur moet lager zijn dan de maximumtemperatuur.",
       "invalid_eta_thresholds": "De ETA-drempel voor UIT moet lager zijn dan de ETA-drempel voor AAN.",
-      "target_source_controlled": "Deze thermostaat bepaalt het doel van PowerClimate (Doel volgen van thermostaat) en wordt ook gestuurd. PowerClimate zou dan zijn schema overschrijven. Zet de rol op Alleen meten, of volg hem niet meer."
+      "target_source_controlled": "Een thermostaat waarvan je het doel volgt, is gekozen als warmtepomp maar staat niet bij Alleen meten. PowerClimate zou dan zijn schema overschrijven. Zet hem bij Alleen meten, of volg hem niet meer.",
+      "only_read_not_selected": "Alleen meten kan alleen warmtepompen bevatten die hierboven gekozen zijn."
     }
   },
   "entity": {
@@ -415,14 +427,6 @@
       },
       "room_correction": {
         "name": "{label} Kamercorrectie"
-      }
-    }
-  },
-  "selector": {
-    "control_mode": {
-      "options": {
-        "controlled": "Gestuurd",
-        "observe": "Alleen meten"
       }
     }
   }
