@@ -24,12 +24,13 @@ ROOM_PI_ATTRIBUTES = (
     "room_pi_active",
     "room_pi_error",
     "room_pi_p",
+    "room_pi_d",
     "room_pi_i",
     "room_pi_integrating",
     "room_pi_supply_hot",
     "room_pi_assist_running",
-    "room_pi_approaching",
     "room_pi_power_limited",
+    "room_pi_power_ceiling_w",
     "room_pi_at_limit",
 )
 

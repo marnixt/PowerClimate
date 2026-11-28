@@ -30,6 +30,7 @@ from .const import (
     CONF_MIRROR_CLIMATE_ENTITIES,
     CONF_ROOM_CONTROL,
     CONF_ROOM_CONTROL_POWER_LIMIT_W,
+    CONF_ROOM_CONTROL_TD_MINUTES,
     CONF_ROOM_CONTROL_TI_MINUTES,
     CONF_ROOM_SENSORS,
     CONF_SUPPLY_ADVICE_SENSOR,
@@ -40,6 +41,8 @@ from .const import (
     DEFAULT_LOWER_SETPOINT_OFFSET_ASSIST,
     DEFAULT_LOWER_SETPOINT_OFFSET_COOLING,
     DEFAULT_LOWER_SETPOINT_OFFSET_HP1,
+    DEFAULT_ROOM_CONTROL_TD_MINUTES_AIR,
+    DEFAULT_ROOM_CONTROL_TD_MINUTES_WATER,
     DEFAULT_ROOM_CONTROL_TI_MINUTES_AIR,
     DEFAULT_ROOM_CONTROL_TI_MINUTES_WATER,
     DEFAULT_UPPER_SETPOINT_OFFSET_ASSIST,
@@ -94,6 +97,13 @@ def ti_minutes_selector() -> Any:
     )
 
 
+def td_minutes_selector() -> Any:
+    """Create a selector for the room control's derivative time in minutes."""
+    return selector(
+        {"number": {"min": 0, "max": 120, "step": 1, "unit_of_measurement": "min"}}
+    )
+
+
 def power_limit_selector() -> Any:
     """Create a selector for the power at which an air heat pump is at its maximum."""
     return selector(
@@ -112,15 +122,22 @@ def room_control_fields() -> tuple[tuple[str, Any], ...]:
     return (
         (CONF_ROOM_CONTROL, bool),
         (CONF_ROOM_CONTROL_TI_MINUTES, ti_minutes_selector()),
+        (CONF_ROOM_CONTROL_TD_MINUTES, td_minutes_selector()),
     )
 
 
-def room_control_input(user_input: dict[str, Any], default_ti: float) -> dict[str, Any]:
+def room_control_input(
+    user_input: dict[str, Any], default_ti: float, default_td: float
+) -> dict[str, Any]:
     """Return the submitted room control settings of a device."""
     ti_minutes = safe_float(user_input.get(CONF_ROOM_CONTROL_TI_MINUTES), default_ti)
+    td_minutes = safe_float(user_input.get(CONF_ROOM_CONTROL_TD_MINUTES), default_td)
     return {
         CONF_ROOM_CONTROL: bool(user_input.get(CONF_ROOM_CONTROL, False)),
         CONF_ROOM_CONTROL_TI_MINUTES: ti_minutes if ti_minutes and ti_minutes > 0 else default_ti,
+        CONF_ROOM_CONTROL_TD_MINUTES: (
+            td_minutes if td_minutes is not None and td_minutes >= 0 else default_td
+        ),
     }
 
 
@@ -470,6 +487,7 @@ WATER_DEVICE_DEFAULTS: dict[str, Any] = {
     CONF_ALLOW_ON_OFF_CONTROL: False,
     CONF_ROOM_CONTROL: False,
     CONF_ROOM_CONTROL_TI_MINUTES: DEFAULT_ROOM_CONTROL_TI_MINUTES_WATER,
+    CONF_ROOM_CONTROL_TD_MINUTES: DEFAULT_ROOM_CONTROL_TD_MINUTES_WATER,
 }
 
 AIR_DEVICE_DEFAULTS: dict[str, Any] = {
@@ -481,6 +499,7 @@ AIR_DEVICE_DEFAULTS: dict[str, Any] = {
     CONF_ALLOW_ON_OFF_CONTROL: False,
     CONF_ROOM_CONTROL: False,
     CONF_ROOM_CONTROL_TI_MINUTES: DEFAULT_ROOM_CONTROL_TI_MINUTES_AIR,
+    CONF_ROOM_CONTROL_TD_MINUTES: DEFAULT_ROOM_CONTROL_TD_MINUTES_AIR,
     CONF_ROOM_CONTROL_POWER_LIMIT_W: None,
 }
 
@@ -580,7 +599,11 @@ def process_water_device_input(
         ),
         CONF_LOWER_SETPOINT_OFFSET_HEATING: lower_offset,
         CONF_UPPER_SETPOINT_OFFSET_HEATING: upper_offset,
-        **room_control_input(user_input, DEFAULT_ROOM_CONTROL_TI_MINUTES_WATER),
+        **room_control_input(
+            user_input,
+            DEFAULT_ROOM_CONTROL_TI_MINUTES_WATER,
+            DEFAULT_ROOM_CONTROL_TD_MINUTES_WATER,
+        ),
     }
 
     return device, {}
@@ -690,7 +713,11 @@ def process_air_device_input(
         CONF_UPPER_SETPOINT_OFFSET_HEATING: upper_h,
         CONF_LOWER_SETPOINT_OFFSET_COOLING: lower_c,
         CONF_UPPER_SETPOINT_OFFSET_COOLING: upper_c,
-        **room_control_input(user_input, DEFAULT_ROOM_CONTROL_TI_MINUTES_AIR),
+        **room_control_input(
+            user_input,
+            DEFAULT_ROOM_CONTROL_TI_MINUTES_AIR,
+            DEFAULT_ROOM_CONTROL_TD_MINUTES_AIR,
+        ),
         CONF_ROOM_CONTROL_POWER_LIMIT_W: room_control_power_limit_input(user_input),
     }
 

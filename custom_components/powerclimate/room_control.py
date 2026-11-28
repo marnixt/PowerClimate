@@ -6,11 +6,20 @@ PowerClimate measures (other sensors, an average of several) and gives no
 extra push while a small shortage lasts. This controller moves the setpoint
 relative to the temperature the device measures:
 
-    setpoint = device temperature + (target - room) + integral
+    expected room = room + derivative time x room rate
+    setpoint = device temperature + (target - expected room) + integral
 
 The proportional part (gain 1) passes the room error on as is; the integral
 grows while a shortage lasts. The device's offsets bound the result, and the
 integral stops growing once the setpoint reaches the upper offset.
+
+Both parts work on the room temperature expected a derivative time ahead at
+the current rate (a PID with the derivative on the measurement). While the
+room warms up quickly the expected error turns negative before the room gets
+there: the setpoint comes down and the integral starts to shrink, so a push
+built up during a long warm-up unwinds in time instead of overshooting. With
+the room steady the expected and measured room are the same, and the integral
+keeps the push the room needs. A derivative time of 0 turns this off.
 
 For the water heat pump two more rules apply. The integral stops growing once
 the smoothed supply temperature reaches the assist water threshold: the water
@@ -19,15 +28,10 @@ while an assist pump heats: a room above target is then the assist's doing,
 not a sign that the water heat pump pushes too hard. An air heat pump passes
 no supply temperature and no running assist, so neither rule applies to it.
 
-For an assist pump the caller reports when the room reaches the target soon
-(the ETA below the assist off threshold). The integral then drops to zero and
-does not grow: what it built up during a long warm-up would otherwise keep the
-pump at full power past the target.
-
-An air heat pump can also have a power limit: the power at which it delivers
-all it can. Once its power has stayed at or above that limit for a short
-while, the integral stops growing, because a higher setpoint gives no extra
-heat; it would only have to unwind once the room reaches the target.
+An air heat pump also stops the integral from growing once its power has
+stayed at its maximum for a short while: a higher setpoint then gives no extra
+heat. The maximum is learned (see power_ceiling), or configured as a fixed
+power limit.
 
 Each heat pump that takes part has its own controller. Pure logic: the caller
 passes the readings and the current time, so the control can be tested
@@ -42,11 +46,14 @@ from typing import Any, Protocol
 from .const import (
     FLOAT_COMPARISON_EPSILON,
     ROOM_CONTROL_POWER_LIMIT_HOLD_SECONDS,
+    ROOM_PREDICTION_MAX_SHIFT,
     WATER_SETPOINT_DEADBAND,
 )
 from .mode_targets import SetpointLimits
 from .pi_controller import PIConfig, PIController
+from .power_ceiling import PowerCeiling
 from .summary_payload import build_room_pi_summary
+from .utils import clamp_value
 
 # The proportional part passes the room error on one to one.
 ROOM_PI_KP = 1.0
@@ -112,9 +119,11 @@ class RoomController:
         water_filtered: float | None = None,
         assist_running: bool = False,
         overshoot: bool = False,
-        approaching: bool = False,
+        room_rate: float | None = None,
+        td_minutes: float = 0.0,
         power: float | None = None,
         power_limit_w: float | None = None,
+        ceiling: PowerCeiling | None = None,
         now: datetime,
     ) -> float | None:
         """Return the correction (°C) on the device temperature.
@@ -130,19 +139,22 @@ class RoomController:
                 pump).
             overshoot: True when the room is above target plus the maximum
                 overshoot.
-            approaching: True when the room reaches the target soon at the
-                current rate (assist pump). The integral then lets go of its
-                push and does not grow, so the pump slows down before the
-                room gets there instead of overshooting.
+            room_rate: The room temperature's rate of change (°C/h).
+            td_minutes: Derivative time: how far ahead the control looks.
             power: The heat pump's power (W).
-            power_limit_w: Power at which the heat pump delivers all it can
-                (air heat pump); None for no limit.
+            power_limit_w: Fixed power at which the heat pump delivers all it
+                can; None to use the learned ceiling.
+            ceiling: The heat pump's learned power ceiling (air heat pump);
+                None for none.
             now: Current time.
 
         Returns None (normal setpoint logic) without a room temperature, a
         target or a device temperature; the controller then keeps its state.
         """
-        power_limited = self._update_power_limit(power, power_limit_w, now)
+        limit_w = power_limit_w if power_limit_w is not None else (
+            ceiling.threshold_w if ceiling is not None else None
+        )
+        power_limited = self._update_power_limit(power, limit_w, now)
         if room is None or target is None or current_temp is None:
             return None
 
@@ -153,6 +165,15 @@ class RoomController:
             output_max=limits.upper_offset,
         )
         error = target - room
+        # The room temperature expected a derivative time from now.
+        shift = 0.0
+        if room_rate is not None and td_minutes > 0:
+            shift = clamp_value(
+                room_rate * td_minutes / 60.0,
+                -ROOM_PREDICTION_MAX_SHIFT,
+                ROOM_PREDICTION_MAX_SHIFT,
+            )
+        expected_error = error - shift
         if not self._pi.initialized:
             # Start without an integral: the setpoint starts at the device
             # temperature plus the room error. Starting from the device's
@@ -161,20 +182,20 @@ class RoomController:
             # stays frozen until the morning and overshoots the room.
             self._pi.initialize(ROOM_PI_KP * error, error, config)
 
-        if approaching:
-            self._pi.cap_integral(0.0)
-
         supply_hot = (
             water_filtered is not None
             and water_filtered >= self._tuning.assist_water_temp_threshold
         )
         result = self._pi.update(
-            error,
+            expected_error,
             now,
             config,
-            allow_increase=not (supply_hot or approaching or power_limited),
+            allow_increase=not (supply_hot or power_limited),
             allow_decrease=not assist_running,
         )
+        pushed = result.output >= config.output_max - FLOAT_COMPARISON_EPSILON
+        if ceiling is not None:
+            ceiling.observe(power, pushed, now)
         correction = config.output_min if overshoot else result.output
 
         # Keep the setpoint unless it moves by at least the deadband, so the
@@ -191,16 +212,16 @@ class RoomController:
         else:
             self._held_target = target_setpoint
 
-        self.at_limit = supply_hot or power_limited or (
-            result.output >= config.output_max - FLOAT_COMPARISON_EPSILON
-        )
+        self.at_limit = supply_hot or power_limited or pushed
         self.summary = build_room_pi_summary(
             result=result,
+            error=error,
+            d_term=-ROOM_PI_KP * shift,
             correction=correction,
             supply_hot=supply_hot,
             assist_running=assist_running,
-            approaching=approaching,
             power_limited=power_limited,
+            power_ceiling_w=ceiling.learned_w if ceiling is not None else None,
             at_limit=self.at_limit,
         )
         return correction

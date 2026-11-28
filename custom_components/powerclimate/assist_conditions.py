@@ -79,9 +79,9 @@ class AssistConditionChecker:
         For cooling: eta_low (room nearly cool enough), undershoot, stalled_at_target_cool.
 
         room_control: the pump's room control runs (comfort preset). eta_low
-        does not count then: the room control lets go of its integral instead,
-        so the pump slows down and keeps running instead of stopping short of
-        the target.
+        does not count then: the room control looks ahead and eases off
+        itself, so the pump slows down and keeps running instead of stopping
+        short of the target.
         """
         if room_control:
             room_eta_minutes = None

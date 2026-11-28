@@ -11,6 +11,9 @@ another target (a night setback, say) would overshoot the room.
 
 The proportional part needs no storage: it follows from the room error on
 every update.
+
+The learned power ceiling of each air heat pump is stored too. It belongs to
+the device, not to one warm-up, so it is kept regardless of age.
 """
 
 from __future__ import annotations
@@ -18,7 +21,7 @@ from __future__ import annotations
 import logging
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
@@ -96,31 +99,38 @@ class RoomStorage:
         # Monotonic time until which a scheduled save is pending.
         self._pending_until = 0.0
 
-    async def async_load(self) -> dict[str, RoomSnapshot]:
-        """Return the stored snapshots by heat pump entity ID."""
+    async def async_load(self) -> RoomState:
+        """Return the stored integrals and power ceilings."""
+        state = RoomState()
         try:
             data = await self._store.async_load()
         except Exception as err:  # pylint: disable=broad-except
             _LOGGER.warning("Failed to load room control storage: %s", err)
-            return {}
+            return state
         if not isinstance(data, dict):
-            return {}
-        snapshots: dict[str, RoomSnapshot] = {}
+            return state
         for entity_id, item in (data.get("rooms") or {}).items():
             snapshot = RoomSnapshot.from_dict(item) if isinstance(item, dict) else None
             if snapshot is not None:
-                snapshots[entity_id] = snapshot
-        return snapshots
+                state.rooms[entity_id] = snapshot
+        for entity_id, watts in (data.get("power_ceilings") or {}).items():
+            try:
+                value = float(watts)
+            except (TypeError, ValueError):
+                continue
+            if value > 0:
+                state.power_ceilings[entity_id] = value
+        return state
 
-    async def async_save(self, snapshots: dict[str, RoomSnapshot]) -> None:
-        """Write the snapshots now."""
+    async def async_save(self, state: RoomState) -> None:
+        """Write the state now."""
         try:
-            await self._store.async_save(_serialize(snapshots))
+            await self._store.async_save(_serialize(state))
         except Exception as err:  # pylint: disable=broad-except
             _LOGGER.warning("Failed to save room control storage: %s", err)
 
-    def schedule_save(self, snapshots: Callable[[], dict[str, RoomSnapshot]]) -> None:
-        """Write the snapshots within SAVE_DELAY_SECONDS, taken when the write happens.
+    def schedule_save(self, state: Callable[[], RoomState]) -> None:
+        """Write the state within SAVE_DELAY_SECONDS, taken when the write happens.
 
         Each call to Store.async_delay_save moves the write later, so with an
         update every few seconds nothing would be written until Home Assistant
@@ -130,12 +140,23 @@ class RoomStorage:
         if now < self._pending_until:
             return
         self._pending_until = now + SAVE_DELAY_SECONDS
-        self._store.async_delay_save(lambda: _serialize(snapshots()), SAVE_DELAY_SECONDS)
+        self._store.async_delay_save(lambda: _serialize(state()), SAVE_DELAY_SECONDS)
 
     async def async_remove(self) -> None:
         """Remove the storage file."""
         await self._store.async_remove()
 
 
-def _serialize(snapshots: dict[str, RoomSnapshot]) -> dict[str, Any]:
-    return {"rooms": {entity_id: s.to_dict() for entity_id, s in snapshots.items()}}
+@dataclass
+class RoomState:
+    """Everything stored: integrals and learned power ceilings by entity ID."""
+
+    rooms: dict[str, RoomSnapshot] = field(default_factory=dict)
+    power_ceilings: dict[str, float] = field(default_factory=dict)
+
+
+def _serialize(state: RoomState) -> dict[str, Any]:
+    return {
+        "rooms": {entity_id: s.to_dict() for entity_id, s in state.rooms.items()},
+        "power_ceilings": dict(state.power_ceilings),
+    }

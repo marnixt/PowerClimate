@@ -62,14 +62,16 @@
               "upper_setpoint_offset_heating": "Bovenste setpoint-offset — verwarmen (°C)",
               "allow_on_off_control": "PowerClimate mag het apparaat aan- en uitzetten",
               "room_control": "Kamerregeling (Comfort-preset)",
-              "room_control_ti_minutes": "Integratietijd kamerregeling"
+              "room_control_ti_minutes": "Integratietijd kamerregeling",
+              "room_control_td_minutes": "Vooruitkijktijd kamerregeling"
             },
             "data_description": {
               "lower_setpoint_offset_heating": "Doel in minimaal-verwarmen-modus = huidige temperatuur + onderste offset (meestal negatief).",
               "upper_setpoint_offset_heating": "Maximum in setpoint-verwarmen-modus = huidige temperatuur + bovenste offset.",
               "allow_on_off_control": "Als dit aan staat, zet PowerClimate deze warmtepomp automatisch aan of uit wanneer het systeem dat nodig heeft.",
               "room_control": "In de Comfort-preset krijgt deze warmtepomp de kamerafwijking die PowerClimate meet, ten opzichte van de temperatuur die hij zelf meet, en stijgt het setpoint zolang een tekort aanhoudt, binnen de verwarmingsoffsets. Het integrerende deel stijgt niet verder zodra de aanvoer de watertemperatuurdrempel bereikt en daalt niet zolang een assist-pomp verwarmt; een stilstaande kamer schakelt een assist-pomp pas in als deze warmtepomp niet harder kan. De Comfort-preset verschijnt zodra een warmtepomp dit aan heeft.",
-              "room_control_ti_minutes": "Tijd waarin het integrerende deel de kamerafwijking nog eens toevoegt; korter duwt harder, langer is rustiger (standaard: 30 minuten)."
+              "room_control_ti_minutes": "Tijd waarin het integrerende deel de kamerafwijking nog eens toevoegt; korter duwt harder, langer is rustiger (standaard: 30 minuten).",
+              "room_control_td_minutes": "Hoe ver de kamerregeling vooruitkijkt: hij regelt op de kamertemperatuur die over deze tijd bij het huidige tempo verwacht wordt, en neemt dus al terug terwijl de kamer nog naar het doel stijgt. 0 zet het uit (standaard: 0 minuten)."
             }
           }
         }
@@ -112,13 +114,15 @@
               "allow_on_off_control": "PowerClimate mag het apparaat aan- en uitzetten",
               "room_control": "Kamerregeling (Comfort-preset)",
               "room_control_ti_minutes": "Integratietijd kamerregeling",
-              "room_control_power_limit_w": "Vermogensgrens kamerregeling"
+              "room_control_power_limit_w": "Vermogensgrens kamerregeling",
+              "room_control_td_minutes": "Vooruitkijktijd kamerregeling"
             },
             "data_description": {
               "allow_on_off_control": "Als dit aan staat, zet PowerClimate deze warmtepomp automatisch aan of uit wanneer het systeem dat nodig heeft.",
               "room_control": "In de Comfort-preset krijgt deze warmtepomp de kamerafwijking die PowerClimate meet, ten opzichte van de temperatuur die hij zelf meet, en stijgt het setpoint zolang een tekort aanhoudt, binnen de verwarmingsoffsets. Alleen bij verwarmen. De Comfort-preset verschijnt zodra een warmtepomp dit aan heeft.",
-              "room_control_ti_minutes": "Tijd waarin het integrerende deel de kamerafwijking nog eens toevoegt; korter duwt harder, langer is rustiger (standaard: 15 minuten). Het integrerende deel begint opnieuw elke keer dat de pomp aangaat of uit minimaal terugkomt.",
-              "room_control_power_limit_w": "Vermogen (W) waarbij deze warmtepomp levert wat hij kan, zoals zijn vermogenssensor het meet, bijvoorbeeld net onder wat hij op vol vermogen trekt. Blijft het vermogen 2 minuten op of boven deze waarde, dan groeit het integrerende deel van de kamerregeling niet verder: een hoger setpoint geeft geen extra warmte. Leeg laten voor geen grens."
+              "room_control_ti_minutes": "Tijd waarin het integrerende deel de kamerafwijking nog eens toevoegt; korter duwt harder, langer is rustiger (standaard: 10 minuten). Het integrerende deel begint opnieuw elke keer dat de pomp aangaat of uit minimaal terugkomt.",
+              "room_control_power_limit_w": "Vermogen (W) waarbij deze warmtepomp levert wat hij kan, zoals zijn vermogenssensor het meet, bijvoorbeeld net onder wat hij op vol vermogen trekt. Blijft het vermogen 2 minuten op of boven deze waarde, dan groeit het integrerende deel van de kamerregeling niet verder: een hoger setpoint geeft geen extra warmte. Leeg laten om hem te leren: het hoogste vermogen dat de warmtepomp vasthoudt terwijl de kamerregeling zo hard duwt als ze mag.",
+              "room_control_td_minutes": "Hoe ver de kamerregeling vooruitkijkt: hij regelt op de kamertemperatuur die over deze tijd bij het huidige tempo verwacht wordt, en neemt dus al terug terwijl de kamer nog naar het doel stijgt, in plaats van door te schieten. Ongeveer de tijd die de kamer nodig heeft om op deze warmtepomp te reageren. 0 zet het uit (standaard: 30 minuten)."
             }
           }
         }
@@ -210,14 +214,16 @@
               "upper_setpoint_offset_heating": "Bovenste setpoint-offset — verwarmen (°C)",
               "allow_on_off_control": "PowerClimate mag het apparaat aan- en uitzetten",
               "room_control": "Kamerregeling (Comfort-preset)",
-              "room_control_ti_minutes": "Integratietijd kamerregeling"
+              "room_control_ti_minutes": "Integratietijd kamerregeling",
+              "room_control_td_minutes": "Vooruitkijktijd kamerregeling"
             },
             "data_description": {
               "lower_setpoint_offset_heating": "Doel in minimaal-verwarmen-modus = huidige temperatuur + onderste offset (meestal negatief).",
               "upper_setpoint_offset_heating": "Maximum in setpoint-verwarmen-modus = huidige temperatuur + bovenste offset.",
               "allow_on_off_control": "Als dit aan staat, zet PowerClimate deze warmtepomp automatisch aan of uit wanneer het systeem dat nodig heeft.",
               "room_control": "In de Comfort-preset krijgt deze warmtepomp de kamerafwijking die PowerClimate meet, ten opzichte van de temperatuur die hij zelf meet, en stijgt het setpoint zolang een tekort aanhoudt, binnen de verwarmingsoffsets. Het integrerende deel stijgt niet verder zodra de aanvoer de watertemperatuurdrempel bereikt en daalt niet zolang een assist-pomp verwarmt; een stilstaande kamer schakelt een assist-pomp pas in als deze warmtepomp niet harder kan. De Comfort-preset verschijnt zodra een warmtepomp dit aan heeft.",
-              "room_control_ti_minutes": "Tijd waarin het integrerende deel de kamerafwijking nog eens toevoegt; korter duwt harder, langer is rustiger (standaard: 30 minuten)."
+              "room_control_ti_minutes": "Tijd waarin het integrerende deel de kamerafwijking nog eens toevoegt; korter duwt harder, langer is rustiger (standaard: 30 minuten).",
+              "room_control_td_minutes": "Hoe ver de kamerregeling vooruitkijkt: hij regelt op de kamertemperatuur die over deze tijd bij het huidige tempo verwacht wordt, en neemt dus al terug terwijl de kamer nog naar het doel stijgt. 0 zet het uit (standaard: 0 minuten)."
             }
           }
         }
@@ -260,13 +266,15 @@
               "allow_on_off_control": "PowerClimate mag het apparaat aan- en uitzetten",
               "room_control": "Kamerregeling (Comfort-preset)",
               "room_control_ti_minutes": "Integratietijd kamerregeling",
-              "room_control_power_limit_w": "Vermogensgrens kamerregeling"
+              "room_control_power_limit_w": "Vermogensgrens kamerregeling",
+              "room_control_td_minutes": "Vooruitkijktijd kamerregeling"
             },
             "data_description": {
               "allow_on_off_control": "Als dit aan staat, zet PowerClimate deze warmtepomp automatisch aan of uit wanneer het systeem dat nodig heeft.",
               "room_control": "In de Comfort-preset krijgt deze warmtepomp de kamerafwijking die PowerClimate meet, ten opzichte van de temperatuur die hij zelf meet, en stijgt het setpoint zolang een tekort aanhoudt, binnen de verwarmingsoffsets. Alleen bij verwarmen. De Comfort-preset verschijnt zodra een warmtepomp dit aan heeft.",
-              "room_control_ti_minutes": "Tijd waarin het integrerende deel de kamerafwijking nog eens toevoegt; korter duwt harder, langer is rustiger (standaard: 15 minuten). Het integrerende deel begint opnieuw elke keer dat de pomp aangaat of uit minimaal terugkomt.",
-              "room_control_power_limit_w": "Vermogen (W) waarbij deze warmtepomp levert wat hij kan, zoals zijn vermogenssensor het meet, bijvoorbeeld net onder wat hij op vol vermogen trekt. Blijft het vermogen 2 minuten op of boven deze waarde, dan groeit het integrerende deel van de kamerregeling niet verder: een hoger setpoint geeft geen extra warmte. Leeg laten voor geen grens."
+              "room_control_ti_minutes": "Tijd waarin het integrerende deel de kamerafwijking nog eens toevoegt; korter duwt harder, langer is rustiger (standaard: 10 minuten). Het integrerende deel begint opnieuw elke keer dat de pomp aangaat of uit minimaal terugkomt.",
+              "room_control_power_limit_w": "Vermogen (W) waarbij deze warmtepomp levert wat hij kan, zoals zijn vermogenssensor het meet, bijvoorbeeld net onder wat hij op vol vermogen trekt. Blijft het vermogen 2 minuten op of boven deze waarde, dan groeit het integrerende deel van de kamerregeling niet verder: een hoger setpoint geeft geen extra warmte. Leeg laten om hem te leren: het hoogste vermogen dat de warmtepomp vasthoudt terwijl de kamerregeling zo hard duwt als ze mag.",
+              "room_control_td_minutes": "Hoe ver de kamerregeling vooruitkijkt: hij regelt op de kamertemperatuur die over deze tijd bij het huidige tempo verwacht wordt, en neemt dus al terug terwijl de kamer nog naar het doel stijgt, in plaats van door te schieten. Ongeveer de tijd die de kamer nodig heeft om op deze warmtepomp te reageren. 0 zet het uit (standaard: 30 minuten)."
             }
           }
         }

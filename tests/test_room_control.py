@@ -28,9 +28,11 @@ def _setpoint(
     water_filtered: float | None = 30.0,
     assist_running: bool = False,
     overshoot: bool = False,
-    approaching: bool = False,
+    room_rate: float | None = None,
+    td_minutes: float = 0.0,
     power: float | None = None,
     power_limit_w: float | None = None,
+    ceiling=None,
     ti_minutes: float = 30.0,
 ) -> float | None:
     """Return the setpoint the correction leads to (water heat pump by default)."""
@@ -43,9 +45,11 @@ def _setpoint(
         water_filtered=water_filtered,
         assist_running=assist_running,
         overshoot=overshoot,
-        approaching=approaching,
+        room_rate=room_rate,
+        td_minutes=td_minutes,
         power=power,
         power_limit_w=power_limit_w,
+        ceiling=ceiling,
         now=at,
     )
     if correction is None or current_temp is None:
@@ -208,55 +212,6 @@ def test_air_heat_pump_without_supply_keeps_integrating() -> None:
 AIR = {"water_filtered": None, "ti_minutes": 15.0}
 
 
-def test_room_near_target_drops_the_built_up_integral() -> None:
-    """A long warm-up builds a push; close to the target it is let go."""
-    controller = _controller()
-    _setpoint(controller, room=21.2, target=21.5, current_temp=21.2, **AIR)
-    at = _run(controller, T0, 60, room=21.2, target=21.5, current_temp=21.2, **AIR)
-    assert controller.summary["room_pi_i"] > 1.0
-
-    at += timedelta(minutes=1)
-    setpoint = _setpoint(
-        controller, at, room=21.3, target=21.5, current_temp=21.3, approaching=True, **AIR
-    )
-
-    # Only the room error is left: the pump slows down instead of overshooting.
-    assert setpoint == 21.5
-    assert controller.summary["room_pi_i"] == 0.0
-    assert controller.summary["room_pi_approaching"] is True
-
-
-def test_integral_does_not_grow_while_the_room_is_near_target() -> None:
-    controller = _controller()
-    _setpoint(controller, room=21.3, target=21.5, current_temp=21.3, approaching=True, **AIR)
-
-    _run(controller, T0, 30, room=21.3, target=21.5, current_temp=21.3, approaching=True, **AIR)
-
-    assert controller.summary["room_pi_i"] == 0.0
-    assert controller.summary["room_pi_integrating"] is False
-
-
-def test_near_target_keeps_a_negative_integral() -> None:
-    """Only a push is dropped; a pull back from an overshoot stays."""
-    controller = _controller()
-    _setpoint(controller, room=21.7, target=21.5, current_temp=21.7, **AIR)
-    at = _run(controller, T0, 30, room=21.7, target=21.5, current_temp=21.7, **AIR)
-    pulled = controller.summary["room_pi_i"]
-    assert pulled < 0
-
-    _setpoint(
-        controller,
-        at + timedelta(minutes=1),
-        room=21.4,
-        target=21.5,
-        current_temp=21.4,
-        approaching=True,
-        **AIR,
-    )
-
-    assert controller.summary["room_pi_i"] == pytest.approx(pulled)
-
-
 def _power_run(controller, start, minutes, power, **kwargs):
     """Update once a minute at the given power, 0.5 °C below target, limit 2400 W."""
     return _run(
@@ -332,3 +287,100 @@ def test_no_power_limit_without_a_limit() -> None:
     _run(controller, T0, 10, room=21.0, target=21.5, current_temp=21.0, power=2530.0, **AIR)
 
     assert controller.summary["room_pi_power_limited"] is False
+
+
+def test_a_rising_room_lowers_the_setpoint_before_the_target() -> None:
+    """Looking ahead: 0.4 °C short but rising 1.5 °C/h is 0.35 °C over in 30 min."""
+    controller = _controller()
+
+    setpoint = _setpoint(
+        controller, room=21.1, target=21.5, current_temp=21.1, room_rate=1.5, td_minutes=30.0,
+        **AIR,
+    )
+
+    assert controller.summary["room_pi_error"] == 0.4
+    assert controller.summary["room_pi_p"] == 0.4
+    assert controller.summary["room_pi_d"] == -0.75
+    # The lower offset (-0.3) bounds the result.
+    assert setpoint == 20.8
+
+
+def test_the_integral_unwinds_while_the_room_rises_fast() -> None:
+    """A push built up during a long warm-up shrinks before the room gets there."""
+    controller = _controller()
+    _setpoint(controller, room=21.0, target=21.5, current_temp=21.0, **AIR)
+    at = _run(controller, T0, 30, room=21.0, target=21.5, current_temp=21.0, **AIR)
+    built_up = controller.summary["room_pi_i"]
+
+    _run(
+        controller, at, 10, room=21.3, target=21.5, current_temp=21.3,
+        room_rate=1.8, td_minutes=30.0, **AIR,
+    )
+
+    assert controller.summary["room_pi_i"] < built_up
+
+
+def test_a_steady_room_keeps_the_push_it_needs() -> None:
+    """Without a rate the derivative does nothing: the integral holds."""
+    controller = _controller()
+    _setpoint(controller, room=21.4, target=21.5, current_temp=21.4, **AIR)
+    at = _run(controller, T0, 30, room=21.4, target=21.5, current_temp=21.4, **AIR)
+    held = controller.summary["room_pi_i"]
+
+    _run(
+        controller, at, 30, room=21.5, target=21.5, current_temp=21.5,
+        room_rate=0.0, td_minutes=30.0, **AIR,
+    )
+
+    assert controller.summary["room_pi_i"] == pytest.approx(held)
+    assert controller.summary["room_pi_d"] == 0.0
+
+
+def test_a_spike_in_the_rate_moves_the_expected_room_at_most_a_degree() -> None:
+    controller = _controller()
+
+    _setpoint(
+        controller, room=21.0, target=21.5, current_temp=21.0, room_rate=10.0, td_minutes=30.0,
+        **AIR,
+    )
+
+    assert controller.summary["room_pi_d"] == -1.0
+
+
+def test_the_integral_stops_at_the_learned_ceiling() -> None:
+    """Pushed to the upper offset at 2.5 kW, the pump learns that as its maximum."""
+    from custom_components.powerclimate.power_ceiling import PowerCeiling
+
+    ceiling = PowerCeiling()
+    controller = _controller()
+    far = {"room": 19.0, "target": 21.0, "current_temp": 19.0, **AIR}
+    _setpoint(controller, power=2500.0, ceiling=ceiling, **far)
+    at = _run(controller, T0, 5, power=2500.0, ceiling=ceiling, **far)
+    assert ceiling.learned_w == 2500.0
+
+    # Later, closer to the target: the pump is flat out again before the
+    # setpoint reaches the upper offset, and the integral stops growing.
+    near = {"room": 20.6, "target": 21.0, "current_temp": 20.6, **AIR}
+    controller.reset()
+    _setpoint(controller, at, power=2480.0, ceiling=ceiling, **near)
+    at = _run(controller, at, 3, power=2480.0, ceiling=ceiling, **near)
+    held = controller.summary["room_pi_i"]
+    _run(controller, at, 10, power=2480.0, ceiling=ceiling, **near)
+
+    assert controller.summary["room_pi_power_limited"] is True
+    assert controller.summary["room_pi_i"] == held
+    assert controller.summary["room_pi_power_ceiling_w"] == 2500.0
+
+
+def test_a_fixed_power_limit_overrides_the_learned_ceiling() -> None:
+    from custom_components.powerclimate.power_ceiling import PowerCeiling
+
+    controller = _controller()
+    kwargs = {
+        "room": 21.0, "target": 21.5, "current_temp": 21.0, "power": 2000.0,
+        "power_limit_w": 1900.0, "ceiling": PowerCeiling(2500.0), **AIR,
+    }
+    _setpoint(controller, **kwargs)
+    _run(controller, T0, 5, **kwargs)
+
+    assert controller.summary["room_pi_power_limited"] is True

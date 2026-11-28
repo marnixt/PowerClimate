@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 from custom_components.powerclimate.room_storage import (
     RoomSnapshot,
+    RoomState,
     RoomStorage,
 )
 
@@ -64,26 +65,54 @@ def _storage(stored=None):
 
 def test_load_skips_invalid_entries() -> None:
     storage, _store = _storage(
-        {"rooms": {"climate.air1": _snapshot().to_dict(), "climate.air2": {"integral": "x"}}}
+        {
+            "rooms": {
+                "climate.air1": _snapshot().to_dict(),
+                "climate.air2": {"integral": "x"},
+            },
+            "power_ceilings": {"climate.air1": 2530.0, "climate.air2": "x", "climate.air3": 0},
+        }
     )
 
     loaded = asyncio.run(storage.async_load())
 
-    assert loaded == {"climate.air1": _snapshot()}
+    assert loaded.rooms == {"climate.air1": _snapshot()}
+    assert loaded.power_ceilings == {"climate.air1": 2530.0}
 
 
 def test_load_without_stored_data() -> None:
     storage, _store = _storage(None)
 
-    assert asyncio.run(storage.async_load()) == {}
+    loaded = asyncio.run(storage.async_load())
+
+    assert loaded == RoomState()
 
 
-def test_save_writes_the_snapshots() -> None:
+def test_load_of_storage_without_ceilings() -> None:
+    """A file written before the ceilings were stored still loads."""
+    storage, _store = _storage({"rooms": {"climate.air1": _snapshot().to_dict()}})
+
+    loaded = asyncio.run(storage.async_load())
+
+    assert loaded.rooms == {"climate.air1": _snapshot()}
+    assert loaded.power_ceilings == {}
+
+
+def test_save_writes_the_state() -> None:
     storage, store = _storage()
 
-    asyncio.run(storage.async_save({"climate.air1": _snapshot()}))
+    asyncio.run(
+        storage.async_save(
+            RoomState(rooms={"climate.air1": _snapshot()}, power_ceilings={"climate.air1": 2530.0})
+        )
+    )
 
-    store.async_save.assert_awaited_once_with({"rooms": {"climate.air1": _snapshot().to_dict()}})
+    store.async_save.assert_awaited_once_with(
+        {
+            "rooms": {"climate.air1": _snapshot().to_dict()},
+            "power_ceilings": {"climate.air1": 2530.0},
+        }
+    )
 
 
 def test_scheduled_saves_are_not_postponed_by_frequent_updates() -> None:
@@ -91,21 +120,21 @@ def test_scheduled_saves_are_not_postponed_by_frequent_updates() -> None:
     storage, store = _storage()
 
     with patch("custom_components.powerclimate.room_storage.time.monotonic", return_value=100.0):
-        storage.schedule_save(dict)
-        storage.schedule_save(dict)
+        storage.schedule_save(RoomState)
+        storage.schedule_save(RoomState)
     assert store.async_delay_save.call_count == 1
 
     with patch("custom_components.powerclimate.room_storage.time.monotonic", return_value=161.0):
-        storage.schedule_save(dict)
+        storage.schedule_save(RoomState)
     assert store.async_delay_save.call_count == 2
 
 
-def test_scheduled_save_takes_the_snapshots_when_it_writes() -> None:
+def test_scheduled_save_takes_the_state_when_it_writes() -> None:
     storage, store = _storage()
-    snapshots = {"climate.air1": _snapshot()}
+    state = RoomState(rooms={"climate.air1": _snapshot()})
 
-    storage.schedule_save(lambda: snapshots)
+    storage.schedule_save(lambda: state)
     data_func = store.async_delay_save.call_args.args[0]
-    snapshots["climate.air2"] = _snapshot(integral=0.5)
+    state.rooms["climate.air2"] = _snapshot(integral=0.5)
 
     assert set(data_func()["rooms"]) == {"climate.air1", "climate.air2"}

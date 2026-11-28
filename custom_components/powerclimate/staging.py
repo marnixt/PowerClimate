@@ -48,14 +48,6 @@ def room_eta_hours(
     return compute_eta_hours(target - room, derivative)
 
 
-def room_near_target(eta_hours: float | None, threshold_minutes: float) -> bool:
-    """Return True when the room reaches the target within the threshold.
-
-    The same test as the eta_low assist off condition.
-    """
-    return eta_hours is not None and eta_hours * 60.0 < threshold_minutes
-
-
 def water_overshoot(
     room: float | None,
     target: float | None,

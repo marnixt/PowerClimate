@@ -81,27 +81,32 @@ def build_supply_pi_summary(
 def build_room_pi_summary(
     *,
     result: PIResult | None = None,
+    error: float | None = None,
+    d_term: float = 0.0,
     correction: float | None = None,
     supply_hot: bool = False,
     assist_running: bool = False,
-    approaching: bool = False,
     power_limited: bool = False,
+    power_ceiling_w: float | None = None,
     at_limit: bool = False,
 ) -> dict[str, Any]:
     """Build diagnostics for one heat pump's room control.
 
     Args:
         result: Outcome of the last controller update; None while the
-            controller is not running.
+            controller is not running. The controller works on the expected
+            error, so its proportional term holds the derivative part too.
+        error: The measured room error (target - room); defaults to the
+            controller's error.
+        d_term: The derivative part (the expected minus the measured error).
         correction: Correction applied to the device temperature.
         supply_hot: True when the supply has reached the assist water
             threshold (water heat pump; the integral does not grow).
         assist_running: True while an assist pump heats (water heat pump;
             the integral does not shrink).
-        approaching: True when the room reaches the target soon (assist
-            pump; the integral is dropped and does not grow).
         power_limited: True when the power has stayed at the power limit
             (air heat pump; the integral does not grow).
+        power_ceiling_w: The learned power ceiling (air heat pump).
         at_limit: True when the heat pump cannot push harder.
     """
 
@@ -109,17 +114,20 @@ def build_room_pi_summary(
         return round(value, 2) if value is not None else None
 
     active = result is not None
+    if active and error is None:
+        error = result.error
     return {
         "room_pi_active": active,
-        "room_pi_error": rounded(result.error) if active else None,
-        "room_pi_p": rounded(result.p_term) if active else None,
+        "room_pi_error": rounded(error) if active else None,
+        "room_pi_p": rounded(result.p_term - d_term) if active else None,
+        "room_pi_d": rounded(d_term) if active else None,
         "room_pi_i": rounded(result.i_term) if active else None,
         "room_pi_correction": rounded(correction) if active else None,
         "room_pi_integrating": result.integrating if active else None,
         "room_pi_supply_hot": supply_hot if active else None,
         "room_pi_assist_running": assist_running if active else None,
-        "room_pi_approaching": approaching if active else None,
         "room_pi_power_limited": power_limited if active else None,
+        "room_pi_power_ceiling_w": rounded(power_ceiling_w) if active else None,
         "room_pi_at_limit": at_limit if active else None,
     }
 

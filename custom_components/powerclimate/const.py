@@ -96,13 +96,27 @@ CONF_ROOM_CONTROL_TI_MINUTES = "room_control_ti_minutes"
 # Default integral times: an air heat pump responds much faster than a water
 # heat pump with floor heating.
 DEFAULT_ROOM_CONTROL_TI_MINUTES_WATER = 30.0
-DEFAULT_ROOM_CONTROL_TI_MINUTES_AIR = 15.0
+DEFAULT_ROOM_CONTROL_TI_MINUTES_AIR = 10.0
+# Derivative time: how far ahead the room control looks. It controls on the
+# room temperature expected this long from now at the current rate, so it
+# slows down while the room still rises towards the target. 0 turns it off.
+CONF_ROOM_CONTROL_TD_MINUTES = "room_control_td_minutes"
+DEFAULT_ROOM_CONTROL_TD_MINUTES_WATER = 0.0
+DEFAULT_ROOM_CONTROL_TD_MINUTES_AIR = 30.0
+# The expected room temperature differs at most this much from the measured
+# one, so a spike in the rate does not throw the setpoint around.
+ROOM_PREDICTION_MAX_SHIFT = 1.0
 # Air heat pump power (W) at which it delivers all it can: a higher setpoint
-# gives no extra heat, so the integral stops growing. Empty: no limit.
+# gives no extra heat, so the integral stops growing. Empty: the ceiling is
+# learned (see power_ceiling).
 CONF_ROOM_CONTROL_POWER_LIMIT_W = "room_control_power_limit_w"
 # The power must stay at the limit this long before the integral stops, so a
-# short peak does not count.
+# short peak does not count; also how long a push must last to learn from it.
 ROOM_CONTROL_POWER_LIMIT_HOLD_SECONDS = 120.0
+# A heat pump counts as flat out from this fraction of its learned ceiling.
+POWER_CEILING_SATURATION_FRACTION = 0.95
+# A learned ceiling follows a lower power at the upper offset this slowly.
+POWER_CEILING_LOWER_TIME_CONSTANT_SECONDS = 3600.0
 # A room controller's integral survives a restart or reload when it was saved
 # at most this long ago (and the preset and room target are unchanged).
 ROOM_SNAPSHOT_MAX_AGE_SECONDS = 30 * 60.0

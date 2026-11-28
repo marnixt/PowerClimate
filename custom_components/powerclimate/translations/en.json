@@ -62,14 +62,16 @@
               "upper_setpoint_offset_heating": "Upper setpoint offset — heating (°C)",
               "allow_on_off_control": "Allow PowerClimate to turn device on and off",
               "room_control": "Room control (Comfort preset)",
-              "room_control_ti_minutes": "Room control integral time"
+              "room_control_ti_minutes": "Room control integral time",
+              "room_control_td_minutes": "Room control derivative time"
             },
             "data_description": {
               "lower_setpoint_offset_heating": "Minimal-heat mode target = current temp + lower offset (typically negative).",
               "upper_setpoint_offset_heating": "Setpoint-heat mode ceiling = current temp + upper offset.",
               "allow_on_off_control": "When enabled, PowerClimate can automatically turn this heat pump on or off based on system needs.",
               "room_control": "In the Comfort preset this heat pump gets the room error PowerClimate measures, relative to the temperature it measures itself, and its setpoint rises while a shortage lasts, within the heating offsets. The integral stops rising once the supply reaches the assist water temperature threshold and does not fall while an assist pump heats; a stalled room only turns an assist pump on once this heat pump cannot push harder. The Comfort preset appears once a heat pump has this on.",
-              "room_control_ti_minutes": "Time in which the integral adds the room error once more; shorter pushes harder, longer is calmer (default: 30 minutes)."
+              "room_control_ti_minutes": "Time in which the integral adds the room error once more; shorter pushes harder, longer is calmer (default: 30 minutes).",
+              "room_control_td_minutes": "How far ahead the room control looks: it controls on the room temperature expected this long from now at the current rate, so it slows down while the room still rises towards the target. 0 turns it off (default: 0 minutes)."
             }
           }
         }
@@ -112,13 +114,15 @@
               "allow_on_off_control": "Allow PowerClimate to turn device on and off",
               "room_control": "Room control (Comfort preset)",
               "room_control_ti_minutes": "Room control integral time",
-              "room_control_power_limit_w": "Room control power limit"
+              "room_control_power_limit_w": "Room control power limit",
+              "room_control_td_minutes": "Room control derivative time"
             },
             "data_description": {
               "allow_on_off_control": "When enabled, PowerClimate can automatically turn this heat pump on or off based on system needs.",
               "room_control": "In the Comfort preset this heat pump gets the room error PowerClimate measures, relative to the temperature it measures itself, and its setpoint rises while a shortage lasts, within the heating offsets. Heating only. The Comfort preset appears once a heat pump has this on.",
-              "room_control_ti_minutes": "Time in which the integral adds the room error once more; shorter pushes harder, longer is calmer (default: 15 minutes). The integral starts afresh each time the pump turns on or comes back from minimal.",
-              "room_control_power_limit_w": "Power (W) at which this heat pump delivers all it can, as its power sensor reads it, e.g. just below what it draws flat out. Once the power stays at or above it for 2 minutes, the room control integral stops growing: a higher setpoint gives no extra heat. Leave empty for no limit."
+              "room_control_ti_minutes": "Time in which the integral adds the room error once more; shorter pushes harder, longer is calmer (default: 10 minutes). The integral starts afresh each time the pump turns on or comes back from minimal.",
+              "room_control_power_limit_w": "Power (W) at which this heat pump delivers all it can, as its power sensor reads it, e.g. just below what it draws flat out. Once the power stays at or above it for 2 minutes, the room control integral stops growing: a higher setpoint gives no extra heat. Leave empty to learn it: the highest power the heat pump keeps while the room control pushes as hard as it may.",
+              "room_control_td_minutes": "How far ahead the room control looks: it controls on the room temperature expected this long from now at the current rate, so it slows down while the room still rises towards the target instead of overshooting. Roughly how long the room takes to respond to this heat pump. 0 turns it off (default: 30 minutes)."
             }
           }
         }
@@ -210,14 +214,16 @@
               "upper_setpoint_offset_heating": "Upper setpoint offset — heating (°C)",
               "allow_on_off_control": "Allow PowerClimate to turn device on and off",
               "room_control": "Room control (Comfort preset)",
-              "room_control_ti_minutes": "Room control integral time"
+              "room_control_ti_minutes": "Room control integral time",
+              "room_control_td_minutes": "Room control derivative time"
             },
             "data_description": {
               "lower_setpoint_offset_heating": "Minimal-heat mode target = current temp + lower offset (typically negative).",
               "upper_setpoint_offset_heating": "Setpoint-heat mode ceiling = current temp + upper offset.",
               "allow_on_off_control": "When enabled, PowerClimate can automatically turn this heat pump on or off based on system needs.",
               "room_control": "In the Comfort preset this heat pump gets the room error PowerClimate measures, relative to the temperature it measures itself, and its setpoint rises while a shortage lasts, within the heating offsets. The integral stops rising once the supply reaches the assist water temperature threshold and does not fall while an assist pump heats; a stalled room only turns an assist pump on once this heat pump cannot push harder. The Comfort preset appears once a heat pump has this on.",
-              "room_control_ti_minutes": "Time in which the integral adds the room error once more; shorter pushes harder, longer is calmer (default: 30 minutes)."
+              "room_control_ti_minutes": "Time in which the integral adds the room error once more; shorter pushes harder, longer is calmer (default: 30 minutes).",
+              "room_control_td_minutes": "How far ahead the room control looks: it controls on the room temperature expected this long from now at the current rate, so it slows down while the room still rises towards the target. 0 turns it off (default: 0 minutes)."
             }
           }
         }
@@ -260,13 +266,15 @@
               "allow_on_off_control": "Allow PowerClimate to turn device on and off",
               "room_control": "Room control (Comfort preset)",
               "room_control_ti_minutes": "Room control integral time",
-              "room_control_power_limit_w": "Room control power limit"
+              "room_control_power_limit_w": "Room control power limit",
+              "room_control_td_minutes": "Room control derivative time"
             },
             "data_description": {
               "allow_on_off_control": "When enabled, PowerClimate can automatically turn this heat pump on or off based on system needs.",
               "room_control": "In the Comfort preset this heat pump gets the room error PowerClimate measures, relative to the temperature it measures itself, and its setpoint rises while a shortage lasts, within the heating offsets. Heating only. The Comfort preset appears once a heat pump has this on.",
-              "room_control_ti_minutes": "Time in which the integral adds the room error once more; shorter pushes harder, longer is calmer (default: 15 minutes). The integral starts afresh each time the pump turns on or comes back from minimal.",
-              "room_control_power_limit_w": "Power (W) at which this heat pump delivers all it can, as its power sensor reads it, e.g. just below what it draws flat out. Once the power stays at or above it for 2 minutes, the room control integral stops growing: a higher setpoint gives no extra heat. Leave empty for no limit."
+              "room_control_ti_minutes": "Time in which the integral adds the room error once more; shorter pushes harder, longer is calmer (default: 10 minutes). The integral starts afresh each time the pump turns on or comes back from minimal.",
+              "room_control_power_limit_w": "Power (W) at which this heat pump delivers all it can, as its power sensor reads it, e.g. just below what it draws flat out. Once the power stays at or above it for 2 minutes, the room control integral stops growing: a higher setpoint gives no extra heat. Leave empty to learn it: the highest power the heat pump keeps while the room control pushes as hard as it may.",
+              "room_control_td_minutes": "How far ahead the room control looks: it controls on the room temperature expected this long from now at the current rate, so it slows down while the room still rises towards the target instead of overshooting. Roughly how long the room takes to respond to this heat pump. 0 turns it off (default: 30 minutes)."
             }
           }
         }

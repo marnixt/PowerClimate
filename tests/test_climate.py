@@ -27,6 +27,7 @@ def make_entity() -> PowerClimateClimate:
     entity = PowerClimateClimate.__new__(PowerClimateClimate)
     entity._rooms = {}
     entity._room_snapshots = {}
+    entity._power_ceilings = {}
     entity._room_storage = MagicMock()
     return entity
 
@@ -37,6 +38,7 @@ def fake_config(**overrides) -> SimpleNamespace:
         "comfort_available": False,
         "device_room_control": lambda _device: False,
         "device_room_control_ti_minutes": lambda _device, _index: 30.0,
+        "device_room_control_td_minutes": lambda _device, _index: 0.0,
         "device_room_control_power_limit_w": lambda _device: None,
         "is_water_device": lambda _device, _index: False,
         "assist_water_temp_threshold": 40.0,
@@ -1064,6 +1066,38 @@ def test_only_an_air_heat_pump_gets_its_power_limit() -> None:
         kwargs = controller.correction.call_args.kwargs
         assert kwargs["power"] == 2530.0
         assert kwargs["power_limit_w"] == expected
+        assert (kwargs["ceiling"] is None) is water
+
+
+def test_learned_ceilings_are_stored_with_the_integrals() -> None:
+    from custom_components.powerclimate.power_ceiling import PowerCeiling
+
+    entity = _make_room_entity(water=False)
+    _room_target(entity, entity_id="climate.air1")
+    entity._power_ceilings = {
+        "climate.air1": PowerCeiling(2530.0),
+        "climate.air2": PowerCeiling(),
+    }
+
+    state = entity._room_state()
+
+    assert set(state.rooms) == {"climate.air1"}
+    assert state.power_ceilings == {"climate.air1": 2530.0}
+
+
+def test_room_rate_and_derivative_time_reach_the_controller() -> None:
+    entity = _make_room_entity(water=False)
+    entity._config.device_room_control_td_minutes = lambda _device, _index: 30.0
+    entity.coordinator.data["room_derivative"] = 1.2
+    controller = MagicMock()
+    controller.correction.return_value = 0.0
+    entity._rooms["climate.air1"] = controller
+
+    _room_target(entity, entity_id="climate.air1")
+
+    kwargs = controller.correction.call_args.kwargs
+    assert kwargs["room_rate"] == 1.2
+    assert kwargs["td_minutes"] == 30.0
 
 
 def test_each_heat_pump_has_its_own_room_controller() -> None:
@@ -1231,8 +1265,8 @@ def test_assist_that_runs_minimal_loses_its_integral() -> None:
     assert "climate.air1" not in entity._rooms
 
 
-def test_comfort_assist_room_near_target() -> None:
-    """eta_low does not stop a pump with room control; its integral lets go instead."""
+def test_comfort_assist_is_not_turned_off_by_eta_low() -> None:
+    """The room control slows the pump down itself; eta_low does not stop it."""
     entity = _make_comfort_assists()
     entity._room_eta_hours = 0.125  # 7.5 minutes
 
@@ -1243,11 +1277,6 @@ def test_comfort_assist_room_near_target() -> None:
         for call in entity._assist_controller.update_timers.call_args_list
     }
     assert timer_calls == {"climate.air1": True, "climate.air2": False}
-    approaching = {
-        call.args[2][CONF_CLIMATE_ENTITY]: call.kwargs["approaching"]
-        for call in entity._calculate_mode_target.call_args_list
-    }
-    assert approaching["climate.air1"] is True
 
 
 def test_assist_heating_reads_air_heat_pump_modes() -> None:

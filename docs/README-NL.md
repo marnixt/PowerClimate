@@ -219,12 +219,21 @@ een afwijking om op te reageren: hij draait rustig terwijl de kamer onder het
 doel blijft. Kamerregeling past het setpoint aan van elke warmtepomp die
 meedoet, in de preset `comfort` (verwarmen):
 
-- **Setpoint**: apparaattemperatuur + (kamerdoel − kamertemperatuur) +
-  integraal. Het eerste deel geeft de kamerafwijking die PowerClimate meet één
-  op één door.
-- **Integraal**: groeit zolang de kamer onder het doel zit en krimpt zolang
-  hij erboven zit, met de kamerafwijking per integratietijd (standaard 30
-  minuten voor de waterwarmtepomp, 15 minuten voor een luchtwarmtepomp). Een
+- **Setpoint**: apparaattemperatuur + (kamerdoel − verwachte
+  kamertemperatuur) + integraal. Het eerste deel geeft de kamerafwijking die
+  PowerClimate meet één op één door.
+- **Vooruitkijken** (vooruitkijktijd, standaard 30 minuten voor een
+  luchtwarmtepomp, uit voor de waterwarmtepomp): de verwachte
+  kamertemperatuur is de kamertemperatuur plus het huidige tempo over de
+  vooruitkijktijd, hooguit 1 °C ernaast. Warmt de kamer snel op, dan neemt de
+  regeling al terug en begint de integraal te krimpen voordat de kamer het
+  doel haalt, zodat een duw uit een lange opwarming niet doorschiet. In een
+  stabiele kamer zijn verwacht en gemeten gelijk en verandert er niets.
+  Ongeveer de tijd die de kamer nodig heeft om op de warmtepomp te reageren;
+  0 zet het uit.
+- **Integraal**: groeit zolang de verwachte kamer onder het doel zit en krimpt
+  zolang hij erboven zit, met de afwijking per integratietijd (standaard 30
+  minuten voor de waterwarmtepomp, 10 minuten voor een luchtwarmtepomp). Een
   tekort van 0,3 °C voegt bij 30 minuten zo'n 0,6 °C per uur toe.
 - **Grenzen**: de uitkomst blijft binnen de verwarmingsoffsets van het
   apparaat en het globale minimum/maximum. Staat het setpoint op de bovenste
@@ -256,20 +265,19 @@ Alleen voor de waterwarmtepomp:
 
 Alleen voor luchtwarmtepompen:
 
-- **Bijna op doel**: zolang de ETA onder de uit-drempel van de assists ligt,
-  valt de integraal terug naar nul en groeit hij niet. Het setpoint is dan de
-  apparaattemperatuur plus de kamerafwijking, zodat de pomp terugschakelt
-  voordat de kamer er is; wat de integraal tijdens een lange opwarming
-  opbouwde, zou hem anders op vol vermogen voorbij het doel houden. De
-  conditie *ETA onder de uit-drempel* telt voor zo'n pomp niet; de andere
-  uit-condities wel.
-- **Vermogensgrens** (optioneel): het vermogen waarbij de pomp levert wat hij
-  kan, zoals zijn vermogenssensor het meet. Blijft het vermogen 2 minuten op
-  of boven die grens, dan groeit de integraal niet verder: een hoger setpoint
-  geeft geen extra warmte, en de opgebouwde duw zou later alleen weer moeten
-  afbouwen. Afbouwen kan wel, en de kamerafwijking blijft doorwerken. Zet hem
-  net onder wat de pomp op vol vermogen trekt (bijvoorbeeld 2400 W voor een
-  pomp die bij 2,5 kW afvlakt).
+- **Op vol vermogen**: blijft het vermogen van de pomp 2 minuten op zijn
+  maximum, dan groeit de integraal niet verder: een hoger setpoint geeft geen
+  extra warmte, en de opgebouwde duw zou later alleen weer moeten afbouwen.
+  Afbouwen kan wel, en de kamerafwijking blijft doorwerken. Het maximum wordt
+  geleerd: het vermogen dat de pomp vasthoudt terwijl de kamerregeling hem
+  tot de bovenste offset duwt, direct verhoogd als de pomp meer blijkt te
+  trekken en in zo'n uur verlaagd als hij daar minder blijft trekken. Het telt
+  vanaf 95% daarvan en blijft bewaard bij een herstart. Zolang de pomp nog
+  nooit zo hard is geduwd, begrenst alleen de bovenste offset de integraal.
+  Vul **Vermogensgrens kamerregeling** in voor een vaste waarde.
+- De conditie *ETA onder de uit-drempel* zet een pomp met draaiende
+  kamerregeling niet uit: die neemt zelf terug. De andere uit-condities
+  gelden wel.
 - De regels voor minimaal blijven: een assist draait minimaal als de kamer op
   het doel is of zijn uit-timer loopt, en comfort vervangt alleen de
   setpoint-modus.
@@ -286,13 +294,14 @@ kamerregeling voor die warmtepomp uit.
 
 Zet het per warmtepomp aan onder **Configureren → Instellingen wijzigen**, in de
 sectie **Regelgedrag** van de pagina van de warmtepomp (**Kamerregeling
-(Comfort-preset)** en **Integratietijd kamerregeling**, en voor een
-luchtwarmtepomp **Vermogensgrens kamerregeling**). Bij nieuwe
-warmtepompen staat het uit. De preset `comfort` verschijnt zodra een
-warmtepomp het aan heeft. Elke warmtepomp heeft een sensor **HPx
-kamercorrectie** met de correctie (setpoint min apparaattemperatuur), en de
-afwijking, het P- en I-deel, of de kamer bijna op doel is, of het vermogen
-aan zijn grens zit en of de warmtepomp aan zijn grens zit als attributen, zodat je de regelaar in een grafiek kunt volgen.
+(Comfort-preset)**, **Integratietijd kamerregeling** en **Vooruitkijktijd
+kamerregeling**, en voor een luchtwarmtepomp **Vermogensgrens
+kamerregeling**). Bij nieuwe warmtepompen staat het uit. De preset `comfort`
+verschijnt zodra een warmtepomp het aan heeft. Elke warmtepomp heeft een
+sensor **HPx kamercorrectie** met de correctie (setpoint min
+apparaattemperatuur), en de afwijking, het P-, D- en I-deel, of het vermogen
+op zijn maximum zit, het geleerde maximum en of de warmtepomp aan zijn grens
+zit als attributen, zodat je de regelaar in een grafiek kunt volgen.
 
 ## Geavanceerde opties
 

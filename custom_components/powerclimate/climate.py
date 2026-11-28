@@ -57,8 +57,9 @@ from .helpers import (
     summary_signal,
 )
 from .mode_targets import SetpointLimits, calculate_mode_target
+from .power_ceiling import PowerCeiling
 from .room_control import RoomController
-from .room_storage import RoomSnapshot, RoomStorage
+from .room_storage import RoomSnapshot, RoomState, RoomStorage
 from .summary_payload import build_hp_status, build_supply_advice_summary
 from .supply_control import SupplyController
 from .timer_storage import TimerStorage
@@ -148,6 +149,9 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
         # pump's controller starts again (see room_storage).
         self._room_storage = RoomStorage(hass, entry.entry_id)
         self._room_snapshots: dict[str, RoomSnapshot] = {}
+        # Learned maximum power per air heat pump; kept while the entity
+        # lives, whatever its room controller does, and stored.
+        self._power_ceilings: dict[str, PowerCeiling] = {}
         self._commands = DeviceCommander(
             hass, lambda: self.hvac_mode == HVACMode.OFF
         )
@@ -210,7 +214,11 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
 
         # Load persisted timer states and room control integrals
         await self._assist_controller.async_load_states()
-        self._room_snapshots = await self._room_storage.async_load()
+        stored = await self._room_storage.async_load()
+        self._room_snapshots = stored.rooms
+        self._power_ceilings = {
+            entity_id: PowerCeiling(watts) for entity_id, watts in stored.power_ceilings.items()
+        }
 
         last_state = await self.async_get_last_state()
         if last_state is not None:
@@ -245,7 +253,7 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
         """Handle entity removal from Home Assistant."""
         # Save timer states and room control integrals before removal
         await self._assist_controller.async_save_states()
-        await self._room_storage.async_save(self._current_room_snapshots())
+        await self._room_storage.async_save(self._room_state())
 
         for unsub in self._hp_state_unsubs.values():
             unsub()
@@ -275,7 +283,7 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
             while True:
                 self._coordinator_update_pending = False
                 await self._apply_staging()
-                self._room_storage.schedule_save(self._current_room_snapshots)
+                self._room_storage.schedule_save(self._room_state)
                 super()._handle_coordinator_update()
                 if not self._coordinator_update_pending:
                     break
@@ -736,10 +744,6 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
                 current_power,
                 current_target,
                 room_control=assist_mode == MODE_COMFORT,
-                approaching=staging.room_near_target(
-                    self._room_eta_hours,
-                    self._config.assist_off_eta_threshold_minutes,
-                ),
             )
 
             desired_devices.add(entity_id)
@@ -793,6 +797,25 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
         """Start every room control afresh."""
         self._rooms.clear()
         self._room_snapshots.clear()
+
+    def _power_ceiling(self, entity_id: str) -> PowerCeiling:
+        """Return a heat pump's learned power ceiling, creating it when needed."""
+        ceiling = self._power_ceilings.get(entity_id)
+        if ceiling is None:
+            ceiling = PowerCeiling()
+            self._power_ceilings[entity_id] = ceiling
+        return ceiling
+
+    def _room_state(self) -> RoomState:
+        """Return the room control state to store."""
+        return RoomState(
+            rooms=self._current_room_snapshots(),
+            power_ceilings={
+                entity_id: ceiling.learned_w
+                for entity_id, ceiling in self._power_ceilings.items()
+                if ceiling.learned_w is not None
+            },
+        )
 
     def _current_room_snapshots(self) -> dict[str, RoomSnapshot]:
         """Return the integrals to save, with the preset and target they belong to."""
@@ -933,13 +956,12 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
         *,
         room_control: bool = False,
         assist_running: bool = False,
-        approaching: bool = False,
     ) -> float:
         """Calculate target temperature for a given mode; see calculate_mode_target.
 
         room_control enables the device's room controller (comfort mode);
         the supply temperature and assist_running only apply to the water
-        heat pump, approaching (room near target) only to an assist pump.
+        heat pump, the power ceiling only to an air heat pump.
         """
         cooling = self._is_cooling()
         is_water = self._config.is_water_device(device, index)
@@ -986,12 +1008,22 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
                         water_filtered=self._water_filtered() if is_water else None,
                         assist_running=assist_running,
                         overshoot=self._water_overshoot(),
-                        approaching=approaching,
+                        room_rate=safe_float(
+                            (self.coordinator.data or {}).get("room_derivative")
+                        ),
+                        td_minutes=self._config.device_room_control_td_minutes(
+                            device, index
+                        ),
                         power=current_power,
                         power_limit_w=(
                             None
                             if is_water
                             else self._config.device_room_control_power_limit_w(device)
+                        ),
+                        ceiling=(
+                            None
+                            if is_water
+                            else self._power_ceiling(device[CONF_CLIMATE_ENTITY])
                         ),
                         now=datetime.now(UTC),
                     )

@@ -210,13 +210,21 @@ warm air), and a small but lasting shortage gives it hardly any error to act
 on: it runs slowly while the room stays below target. Room control changes the
 setpoint of each heat pump that takes part, in the `comfort` preset (heating):
 
-- **Setpoint**: device temperature + (room target − room temperature) +
-  integral. The first part passes on the room error PowerClimate measures, one
-  to one.
-- **Integral**: grows while the room is below target and shrinks while it is
-  above, by the room error once per integral time (default 30 minutes for the
-  water heat pump, 15 minutes for an air heat pump). A shortage of 0.3 °C adds
-  about 0.6 °C per hour with 30 minutes.
+- **Setpoint**: device temperature + (room target − expected room
+  temperature) + integral. The first part passes on the room error
+  PowerClimate measures, one to one.
+- **Looking ahead** (derivative time, default 30 minutes for an air heat pump,
+  off for the water heat pump): the expected room temperature is the room
+  temperature plus its current rate over the derivative time, at most 1 °C
+  away. While the room warms up quickly the control already eases off and the
+  integral starts to shrink before the room reaches the target, so a push
+  built up during a long warm-up does not overshoot. In a steady room the
+  expected and measured temperature are the same and nothing changes. Roughly
+  how long the room takes to respond to the heat pump; 0 turns it off.
+- **Integral**: grows while the expected room is below target and shrinks
+  while it is above, by the error once per integral time (default 30 minutes
+  for the water heat pump, 10 minutes for an air heat pump). A shortage of
+  0.3 °C adds about 0.6 °C per hour with 30 minutes.
 - **Limits**: the result stays within the device's heating offsets and the
   global min/max setpoint. With the setpoint at the upper offset the integral
   stops growing.
@@ -247,20 +255,19 @@ Water heat pump only:
 
 Air heat pumps only:
 
-- **Near target**: while the ETA is below the assist off-threshold, the
-  integral drops to zero and does not grow. The setpoint is then the device
-  temperature plus the room error, so the pump slows down before the room gets
-  there; what the integral built up during a long warm-up would otherwise keep
-  it at full power past the target. The *ETA below the off-threshold*
-  condition does not count for such a pump; it still turns off on the other
-  off conditions.
-- **Power limit** (optional): the power at which the pump delivers all it
-  can, as its power sensor reads it. Once the power has stayed at or above it
-  for 2 minutes, the integral stops growing: a higher setpoint gives no extra
+- **Flat out**: once the pump's power has stayed at its maximum for
+  2 minutes, the integral stops growing: a higher setpoint gives no extra
   heat, and the push would only have to unwind once the room reaches the
-  target. It may still shrink, and the room error still passes on. Set it
-  just below what the pump draws flat out (for example 2400 W for a pump that
-  levels off at 2.5 kW).
+  target. It may still shrink, and the room error still passes on. The
+  maximum is learned: the power the pump keeps while the room control pushes
+  it to its upper offset, raised at once when the pump is seen drawing more
+  and lowered over about an hour when it keeps drawing less there. It counts
+  from 95% of that and is kept across restarts. Until the pump has been pushed
+  that hard once, only the upper offset bounds the integral. Set **Room
+  control power limit** to use a fixed power instead.
+- The *ETA below the off-threshold* condition does not turn off a pump whose
+  room control runs: the room control eases off itself. The other off
+  conditions still apply.
 - The minimal rules stay: an assist runs minimal when the room is at target or
   its off timer runs, and comfort only replaces the setpoint mode.
 - When the pump runs minimal or is off, its integral starts afresh once it
@@ -275,14 +282,13 @@ pump, or leave room control off for that heat pump.
 
 Turn it on per heat pump under **Configure → Edit setup**, in the **Control
 behavior** section of the heat pump's page (**Room control (Comfort preset)**
-and **Room control integral time**, plus **Room control power limit** for an
-air heat pump). It is off for new heat pumps. The
-`comfort` preset appears once a heat pump has it on. Each heat pump has an
-**HPx Room Correction** sensor with the correction (setpoint minus device
-temperature), and the error, the P and I parts, whether the room is near
-target, whether the power is at its limit and whether the heat pump is at its
-limit as attributes, so you can
-graph the controller.
+**Room control integral time** and **Room control derivative time**, plus
+**Room control power limit** for an air heat pump). It is off for new heat
+pumps. The `comfort` preset appears once a heat pump has it on. Each heat pump
+has an **HPx Room Correction** sensor with the correction (setpoint minus
+device temperature), and the error, the P, D and I parts, whether the power is
+at its maximum, the learned maximum and whether the heat pump is at its limit
+as attributes, so you can graph the controller.
 
 ## Advanced Options
 

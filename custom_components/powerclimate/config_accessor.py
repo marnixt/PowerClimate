@@ -26,6 +26,7 @@ from .const import (
     CONF_MIRROR_CLIMATE_ENTITIES,
     CONF_ROOM_CONTROL,
     CONF_ROOM_CONTROL_POWER_LIMIT_W,
+    CONF_ROOM_CONTROL_TD_MINUTES,
     CONF_ROOM_CONTROL_TI_MINUTES,
     CONF_ROOM_SENSORS,
     CONF_SUPPLY_ADVICE_SENSOR,
@@ -37,6 +38,8 @@ from .const import (
     DEFAULT_LOWER_SETPOINT_OFFSET_ASSIST,
     DEFAULT_LOWER_SETPOINT_OFFSET_COOLING,
     DEFAULT_LOWER_SETPOINT_OFFSET_HP1,
+    DEFAULT_ROOM_CONTROL_TD_MINUTES_AIR,
+    DEFAULT_ROOM_CONTROL_TD_MINUTES_WATER,
     DEFAULT_ROOM_CONTROL_TI_MINUTES_AIR,
     DEFAULT_ROOM_CONTROL_TI_MINUTES_WATER,
     DEFAULT_UPPER_SETPOINT_OFFSET_ASSIST,
@@ -242,6 +245,16 @@ class ConfigAccessor:
         )
         value = safe_float(device.get(CONF_ROOM_CONTROL_TI_MINUTES))
         return value if value is not None and value > 0 else default
+
+    def device_room_control_td_minutes(self, device: dict[str, Any], index: int) -> float:
+        """Get a heat pump's room control derivative time in minutes (0: off)."""
+        default = (
+            DEFAULT_ROOM_CONTROL_TD_MINUTES_WATER
+            if self.is_water_device(device, index)
+            else DEFAULT_ROOM_CONTROL_TD_MINUTES_AIR
+        )
+        value = safe_float(device.get(CONF_ROOM_CONTROL_TD_MINUTES))
+        return value if value is not None and value >= 0 else default
 
     def device_room_control_power_limit_w(self, device: dict[str, Any]) -> float | None:
         """Get the power at which a heat pump's room integral stops growing; None: no limit."""

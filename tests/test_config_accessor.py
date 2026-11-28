@@ -21,6 +21,7 @@ from custom_components.powerclimate.const import (
     CONF_MIN_SETPOINT_OVERRIDE,
     CONF_MIRROR_CLIMATE_ENTITIES,
     CONF_ROOM_CONTROL_POWER_LIMIT_W,
+    CONF_ROOM_CONTROL_TD_MINUTES,
     CONF_SUPPLY_ADVICE_SENSOR,
     CONF_SUPPLY_PI_KP,
     CONF_SUPPLY_PI_MIN_POWER_W,
@@ -355,3 +356,16 @@ def test_room_control_power_limit_is_none_when_unset_or_zero() -> None:
         accessor.device_room_control_power_limit_w({CONF_ROOM_CONTROL_POWER_LIMIT_W: 2400})
         == 2400.0
     )
+
+
+def test_room_control_derivative_time_defaults_per_role() -> None:
+    accessor = _make_accessor()
+    water = {CONF_DEVICE_ROLE: DEVICE_ROLE_WATER}
+    air = {CONF_DEVICE_ROLE: DEVICE_ROLE_AIR}
+
+    assert accessor.device_room_control_td_minutes(water, 0) == 0.0
+    assert accessor.device_room_control_td_minutes(air, 1) == 30.0
+    off = {**air, CONF_ROOM_CONTROL_TD_MINUTES: 0}
+    set_ = {**air, CONF_ROOM_CONTROL_TD_MINUTES: 20}
+    assert accessor.device_room_control_td_minutes(off, 1) == 0.0
+    assert accessor.device_room_control_td_minutes(set_, 1) == 20.0

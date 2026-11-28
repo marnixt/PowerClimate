@@ -44,6 +44,7 @@ from custom_components.powerclimate.const import (
     CONF_MIRROR_CLIMATE_ENTITIES,
     CONF_ROOM_CONTROL,
     CONF_ROOM_CONTROL_POWER_LIMIT_W,
+    CONF_ROOM_CONTROL_TD_MINUTES,
     CONF_ROOM_CONTROL_TI_MINUTES,
     CONF_ROOM_SENSORS,
     CONF_SUPPLY_ADVICE_SENSOR,
@@ -55,6 +56,7 @@ from custom_components.powerclimate.const import (
     DEFAULT_ENTRY_NAME,
     DEFAULT_LOWER_SETPOINT_OFFSET_ASSIST,
     DEFAULT_LOWER_SETPOINT_OFFSET_COOLING,
+    DEFAULT_ROOM_CONTROL_TD_MINUTES_AIR,
     DEFAULT_ROOM_CONTROL_TI_MINUTES_AIR,
     DEFAULT_ROOM_CONTROL_TI_MINUTES_WATER,
 )
@@ -458,6 +460,17 @@ class TestWaterDeviceOptions:
         assert errors == {}
         assert device[CONF_ROOM_CONTROL] is False
         assert device[CONF_ROOM_CONTROL_TI_MINUTES] == DEFAULT_ROOM_CONTROL_TI_MINUTES_AIR
+        assert device[CONF_ROOM_CONTROL_TD_MINUTES] == DEFAULT_ROOM_CONTROL_TD_MINUTES_AIR
+
+    def test_derivative_time_can_be_turned_off(self):
+        device, errors = process_air_device_input(
+            {CONF_ENERGY_SENSOR: "sensor.hp2_power", CONF_ROOM_CONTROL_TD_MINUTES: 0},
+            "climate.hp2",
+            set(),
+        )
+
+        assert errors == {}
+        assert device[CONF_ROOM_CONTROL_TD_MINUTES] == 0
 
     def test_air_power_limit_is_stored_and_can_be_cleared(self):
         stored = {CONF_ENERGY_SENSOR: "sensor.hp2_power", CONF_ROOM_CONTROL_POWER_LIMIT_W: 2400}
