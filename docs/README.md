@@ -41,7 +41,7 @@ Copy the `custom_components/powerclimate/` folder into your Home Assistant `conf
 1. Go to **Settings → Devices & Services → Add Integration → PowerClimate**.
 2. Give the hub a name and pick one or more room temperature sensors; PowerClimate uses the average of the available values.
 3. Optionally select thermostats to **follow the target from**. When someone changes the setpoint of one (its schedule, app or buttons), that becomes PowerClimate's target. Only numeric setpoint changes count; HVAC mode changes of those thermostats are ignored, and PowerClimate never writes its target back.
-4. Select the heat pumps: one optional water-based heat pump (0 or 1) and zero or more air-based assist heat pumps. The first thermostat you follow the target from is preselected as water heat pump. Under **Only read**, choose which of them PowerClimate only reads (see [Role of a heat pump](#role-of-a-heat-pump)).
+4. Select the heat pumps: one optional water-based heat pump (0 or 1) and zero or more air-based assist heat pumps. Under **Only read**, choose which of them PowerClimate only reads (see [Role of a heat pump](#role-of-a-heat-pump)).
 
    ![Selecting the water and air heat pumps.](images/config-select-devices.png)
 

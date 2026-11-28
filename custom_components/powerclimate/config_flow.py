@@ -213,14 +213,9 @@ class PowerClimateConfigFlow(_DeviceFlowMixin, config_entries.ConfigFlow, domain
     def _select_devices_defaults(
         self, user_input: dict[str, Any] | None
     ) -> dict[str, Any]:
-        mirror_entities = self._target_sources()
-        return select_devices_defaults(
-            None,
-            [],
-            user_input,
-            mirror_entities=mirror_entities,
-            follow_entities=mirror_entities,
-        )
+        # Nothing is preselected: a thermostat the target is followed from is
+        # often no heat pump (a plain room thermostat or radiator valve).
+        return select_devices_defaults(None, [], user_input)
 
     def _existing_water_device(self) -> dict[str, Any] | None:
         return None

@@ -402,21 +402,18 @@ def select_devices_defaults(
     water_device: dict[str, Any] | None,
     air_devices: list[dict[str, Any]],
     user_input: dict[str, Any] | None,
-    mirror_entities: list[str] | None = None,
     follow_entities: list[str] | None = None,
 ) -> dict[str, Any]:
     """Build defaults for the device selection step.
 
-    mirror_entities: a new setup preselects the first one as water heat pump.
-    follow_entities: thermostats the target is followed from; one that is
-    preselected as a heat pump is suggested as Only read.
+    Only stored devices are preselected. follow_entities: thermostats the
+    target is followed from; a stored heat pump among them is suggested as
+    Only read.
     """
     defaults: dict[str, Any] = {}
 
     if water_device:
         defaults[FIELD_WATER_CLIMATE] = water_device.get(CONF_CLIMATE_ENTITY)
-    elif mirror_entities:
-        defaults[FIELD_WATER_CLIMATE] = mirror_entities[0]
 
     if air_devices:
         defaults[FIELD_AIR_CLIMATES] = [

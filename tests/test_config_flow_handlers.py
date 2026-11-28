@@ -677,11 +677,16 @@ class TestOnlyRead:
             None,
             [stored_observed, {CONF_CLIMATE_ENTITY: "climate.airco"}],
             None,
-            mirror_entities=["climate.water"],
-            follow_entities=["climate.water"],
+            follow_entities=["climate.airco"],
         )
 
-        assert defaults[FIELD_OBSERVED_CLIMATES] == ["climate.tado", "climate.water"]
+        assert defaults[FIELD_OBSERVED_CLIMATES] == ["climate.tado", "climate.airco"]
+
+    def test_a_new_setup_preselects_no_followed_thermostat(self):
+        defaults = select_devices_defaults(None, [], None, follow_entities=["climate.tado"])
+
+        assert FIELD_WATER_CLIMATE not in defaults
+        assert FIELD_OBSERVED_CLIMATES not in defaults
 
     def test_only_read_pages_have_their_sensors_only(self):
         water = build_water_device_schema(water_device_defaults(None, None), observed=True)

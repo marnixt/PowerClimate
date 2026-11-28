@@ -44,7 +44,7 @@ Copy `custom_components/powerclimate/` into your Home Assistant `config/custom_c
 1. Go to **Settings → Devices & Services → Add Integration → PowerClimate**.
 2. Give the hub a name and select one or more room temperature sensors (PowerClimate uses the average of the available values).
 3. Optionally select thermostats to mirror. Only their setpoint changes are copied to PowerClimate; turning a mirrored thermostat off does not turn PowerClimate off.
-4. Select an optional water-based heat pump (0 or 1) and zero or more air-based assist heat pumps. The first mirrored thermostat is preselected as water heat pump.
+4. Select an optional water-based heat pump (0 or 1) and zero or more air-based assist heat pumps.
 
    ![Selecting the water and air heat pumps.](docs/images/config-select-devices.png)
 

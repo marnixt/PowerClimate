@@ -41,7 +41,7 @@ Kopieer de map `custom_components/powerclimate/` naar `config/custom_components/
 1. Ga naar **Instellingen → Apparaten & diensten → Integratie toevoegen → PowerClimate**.
 2. Geef de hub een naam en kies een of meer ruimtetemperatuursensoren; PowerClimate gebruikt het gemiddelde van de beschikbare waarden.
 3. Kies optioneel thermostaten om **het doel van te volgen**. Wijzigt iemand het setpoint van zo'n thermostaat (schema, app of knoppen), dan wordt dat het doel van PowerClimate. Alleen numerieke setpointwijzigingen tellen; HVAC-moduswijzigingen van die thermostaten worden genegeerd, en PowerClimate schrijft zijn doel nooit terug.
-4. Kies de warmtepompen: één optionele waterwarmtepomp (0 of 1) en nul of meer luchtwarmtepompen. De eerste thermostaat waarvan je het doel volgt, staat vooraf ingevuld als waterwarmtepomp. Kies onder **Alleen meten** welke ervan PowerClimate alleen leest (zie [Rol van een warmtepomp](#rol-van-een-warmtepomp)).
+4. Kies de warmtepompen: één optionele waterwarmtepomp (0 of 1) en nul of meer luchtwarmtepompen. Kies onder **Alleen meten** welke ervan PowerClimate alleen leest (zie [Rol van een warmtepomp](#rol-van-een-warmtepomp)).
 
    ![Water- en luchtwarmtepompen kiezen.](images/config-select-devices.png)
 
