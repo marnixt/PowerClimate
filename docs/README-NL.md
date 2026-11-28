@@ -309,7 +309,9 @@ Alleen voor luchtwarmtepompen:
   het doel zit en niet opwarmt (zonder stilstandverschil), en gaat pas uit
   als de kamer 0,5 °C boven het doel zit. *ETA onder de uit-drempel* en
   *Stilstand op het doel* zetten hem niet uit. De timers en de minimale aan-
-  en uit-tijd gelden nog wel.
+  en uit-tijd gelden nog wel. Zonder aan/uit-regeling zet niets de pomp uit:
+  door de ondergrens blijft hij dan zachtjes stoken, ook als de kamer warm
+  is. Zet aan/uit-regeling dus aan voor een pomp in comfort.
 - Heeft de pomp 5 minuten uit gestaan, dan begint zijn
   integraal opnieuw zodra hij weer comfort draait. Een kortere periode
   (bijvoorbeeld een sensor die bij het opstarten even wegvalt) laat de

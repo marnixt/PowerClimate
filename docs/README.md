@@ -299,7 +299,9 @@ Air heat pumps only:
   is below target and not warming (no stall delta), and turns off only once
   the room is 0.5 °C above target. *ETA below the off-threshold* and *Stalled
   at target* do not turn it off. The timers and the minimum on and off times
-  still apply.
+  still apply. Without on/off control nothing turns the pump off: with the
+  floor it keeps heating gently even when the room is warm, so turn on/off
+  control on for a pump in comfort.
 - When the pump has been off for 5 minutes, its integral
   starts afresh once it runs comfort again. A shorter spell (a sensor dropping
   out at start-up, say) keeps the integral.
