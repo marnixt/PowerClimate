@@ -30,6 +30,7 @@ def make_entity() -> PowerClimateClimate:
     entity._room_snapshots = {}
     entity._power_ceilings = {}
     entity._room_storage = MagicMock()
+    entity._restored = True
     return entity
 
 
@@ -1398,3 +1399,52 @@ def test_boost_and_away_leave_an_observed_heat_pump_alone() -> None:
     entity._commands.ensure_mode.assert_not_awaited()
     entity._commands.ensure_temperature.assert_not_awaited()
     assert entity._hp_modes["climate.tado"] == MODE_OBSERVE
+
+
+def test_restart_restores_preset_and_integral_before_any_staging() -> None:
+    """A coordinator update during start-up must not run with the default preset.
+
+    It used to: with preset none the comfort pump counted as not in comfort,
+    and its stored integral was thrown away before the preset came back.
+    """
+    from homeassistant.helpers.update_coordinator import CoordinatorEntity
+
+    from custom_components.powerclimate.room_storage import RoomState
+
+    entity = make_entity()
+    entity._restored = False
+    entity._coordinator_update_task = None
+    entity._coordinator_update_pending = False
+    entity._attr_preset_mode = "none"
+    entity._attr_hvac_mode = HVACMode.HEAT
+    entity._target_temperature = 20.0
+    entity._config = fake_config(comfort_available=True, supply_advice_enabled=False)
+    entity._assist_controller = MagicMock(async_load_states=AsyncMock())
+    snapshot = _snapshot(target=21.5)
+    entity._room_storage = MagicMock(
+        async_load=AsyncMock(return_value=RoomState(rooms={"climate.air1": snapshot}))
+    )
+    entity.hass = MagicMock()
+    staged = []
+    entity._apply_staging = AsyncMock(
+        side_effect=lambda: staged.append(
+            (entity._attr_preset_mode, dict(entity._room_snapshots))
+        )
+    )
+
+    async def last_state_with_an_update_in_between():
+        # A coordinator update arrives while the last state is being read.
+        entity._handle_coordinator_update()
+        return SimpleNamespace(
+            state="heat", attributes={"temperature": 21.5, "preset_mode": "comfort"}
+        )
+
+    entity.async_get_last_state = last_state_with_an_update_in_between
+
+    with patch.object(CoordinatorEntity, "async_added_to_hass", AsyncMock()):
+        asyncio.run(entity.async_added_to_hass())
+
+    entity.hass.async_create_task.assert_not_called()
+    assert staged == [("comfort", {"climate.air1": snapshot})]
+    assert entity._target_temperature == 21.5
+

@@ -175,6 +175,9 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
         self._water_overshoot_since: datetime | None = None
         self._coordinator_update_pending = False
         self._coordinator_update_task: asyncio.Task[None] | None = None
+        # False until the stored state (HVAC mode, target, preset, room
+        # control) is back; no staging runs before that.
+        self._restored = False
 
     @property
     def preset_modes(self) -> list[str] | None:
@@ -217,15 +220,19 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
         """Handle entity being added to Home Assistant."""
         await super().async_added_to_hass()
 
-        # Load persisted timer states and room control integrals
+        # Read everything first. A coordinator update can arrive during any of
+        # these awaits; staging then still waits (see _restored), because with
+        # the default preset it would send the wrong setpoints and drop the
+        # stored room control integrals of pumps that are not in comfort yet.
         await self._assist_controller.async_load_states()
         stored = await self._room_storage.async_load()
+        last_state = await self.async_get_last_state()
+
+        # From here on nothing is awaited until the state is back.
         self._room_snapshots = stored.rooms
         self._power_ceilings = {
             entity_id: PowerCeiling(watts) for entity_id, watts in stored.power_ceilings.items()
         }
-
-        last_state = await self.async_get_last_state()
         if last_state is not None:
             # Restore HVAC mode (the climate entity state IS the hvac_mode)
             restored_hvac = last_state.state
@@ -252,6 +259,7 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
                         "defaulting to none",
                         restored_preset,
                     )
+        self._restored = True
         await self._apply_staging()
 
     async def async_will_remove_from_hass(self) -> None:
@@ -271,6 +279,10 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
     @callback
     def _handle_coordinator_update(self) -> None:
         """Handle coordinator data update."""
+        if not self._restored:
+            # async_added_to_hass runs the first staging once it has restored
+            # the stored state.
+            return
         if (
             self._coordinator_update_task is not None
             and not self._coordinator_update_task.done()
