@@ -302,8 +302,10 @@ Alleen voor luchtwarmtepompen:
 - De regels voor minimaal blijven: een assist draait minimaal als de kamer op
   het doel is of zijn uit-timer loopt, en comfort vervangt alleen de
   setpoint-modus.
-- Draait de pomp minimaal of staat hij uit, dan begint zijn integraal opnieuw
-  zodra hij weer comfort draait.
+- Heeft de pomp 5 minuten minimaal gedraaid of uit gestaan, dan begint zijn
+  integraal opnieuw zodra hij weer comfort draait. Een kortere periode
+  (bijvoorbeeld een sensor die bij het opstarten even wegvalt) laat de
+  integraal staan.
 
 **Gebruik het met een thermostaat die niemand met de hand bedient.** Het
 setpoint dat de regeling stuurt, wijkt bewust af van het kamerdoel. Als

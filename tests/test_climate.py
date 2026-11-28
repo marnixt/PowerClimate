@@ -31,6 +31,7 @@ def make_entity() -> PowerClimateClimate:
     entity._power_ceilings = {}
     entity._room_storage = MagicMock()
     entity._restored = True
+    entity._out_of_comfort_since = {}
     return entity
 
 
@@ -1246,9 +1247,10 @@ def test_comfort_runs_setpoint_when_cooling() -> None:
 
 
 def test_assist_that_stops_loses_its_integral() -> None:
-    """A pump that is off starts its room control afresh when it comes back."""
+    """A pump that stays off starts its room control afresh when it comes back."""
     entity = _make_comfort_assists(air2_mode="off")
     entity._rooms["climate.air2"] = MagicMock()
+    entity._out_of_comfort_since["climate.air2"] = datetime.now(UTC) - timedelta(minutes=6)
 
     _process_main_only(entity)
 
@@ -1262,6 +1264,8 @@ def test_assist_that_runs_minimal_loses_its_integral() -> None:
     entity._assist_controller.get_timer_state.return_value = SimpleNamespace(
         off_timer_seconds=0.0, on_timer_seconds=0.0, active_condition="none"
     )
+
+    entity._out_of_comfort_since["climate.air1"] = datetime.now(UTC) - timedelta(minutes=6)
 
     asyncio.run(entity._process_air_devices(21.6, True, None, entity._payloads, set(), {}))
 
@@ -1447,4 +1451,28 @@ def test_restart_restores_preset_and_integral_before_any_staging() -> None:
     entity.hass.async_create_task.assert_not_called()
     assert staged == [("comfort", {"climate.air1": snapshot})]
     assert entity._target_temperature == 21.5
+
+
+def test_a_moment_out_of_comfort_keeps_the_integral() -> None:
+    """A short spell of minimal (a sensor dropping out at start-up) costs nothing."""
+    entity = _make_room_entity(water=False)
+    entity._room_snapshots = {"climate.air1": _snapshot()}
+
+    entity._leave_room("climate.air1")  # e.g. minimal in the first cycle
+    _room_target(entity, entity_id="climate.air1")
+
+    assert entity._rooms["climate.air1"].summary["room_pi_i"] == 1.2
+    assert entity._out_of_comfort_since == {}
+
+
+def test_back_in_comfort_counts_no_time_spent_out_of_it() -> None:
+    entity = _make_room_entity(water=False)
+    _room_target(entity, entity_id="climate.air1")
+    controller = entity._rooms["climate.air1"]
+    controller.restore = MagicMock(wraps=controller.restore)
+
+    entity._leave_room("climate.air1")
+    _room_target(entity, entity_id="climate.air1")
+
+    controller.restore.assert_called_once()
 

@@ -50,6 +50,7 @@ from .const import (
     PRESET_MAIN_ONLY,
     PRESET_NONE,
     PRESET_SUPPLY_ADVICE,
+    ROOM_CONTROL_RESET_DELAY_SECONDS,
     TEMPERATURE_CHANGE_THRESHOLD,
 )
 from .device_commands import DeviceCommander
@@ -150,6 +151,8 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
         # pump's controller starts again (see room_storage).
         self._room_storage = RoomStorage(hass, entry.entry_id)
         self._room_snapshots: dict[str, RoomSnapshot] = {}
+        # When each heat pump left comfort (see _leave_room).
+        self._out_of_comfort_since: dict[str, datetime] = {}
         # Learned maximum power per air heat pump; kept while the entity
         # lives, whatever its room controller does, and stored.
         self._power_ceilings: dict[str, PowerCeiling] = {}
@@ -555,7 +558,7 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
 
         if await self._handle_water_overshoot_control(device, entity_id, is_running):
             self._hp_modes[entity_id] = MODE_OFF
-            self._drop_room(entity_id)
+            self._leave_room(entity_id)
             return "off"
 
         if (
@@ -564,7 +567,7 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
             and not self._water_demand()
         ):
             self._hp_modes[entity_id] = MODE_OFF
-            self._drop_room(entity_id)
+            self._leave_room(entity_id)
             return "off"
 
         desired_devices.add(entity_id)
@@ -744,7 +747,7 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
             if not is_running:
                 self._assist_modes[entity_id] = MODE_OFF
                 self._hp_modes[entity_id] = MODE_OFF
-                self._drop_room(entity_id)
+                self._leave_room(entity_id)
                 continue
 
             # Determine mode and target
@@ -762,10 +765,11 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
             )
             self._hp_modes[entity_id] = assist_mode
             if assist_mode != MODE_COMFORT:
-                # Minimal (or another mode) takes over: the room control
-                # starts afresh once comfort returns, so a push built up
-                # before does not come back at full strength.
-                self._drop_room(entity_id)
+                # Minimal (or another mode) takes over: once that has lasted
+                # a while, the room control starts afresh when comfort
+                # returns, so a push built up before does not come back at
+                # full strength.
+                self._leave_room(entity_id)
 
             target = self._calculate_mode_target(
                 assist_mode,
@@ -803,6 +807,12 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
         A new controller continues from the integral saved before a restart
         or reload when that is recent and from the same preset and target.
         """
+        if self._out_of_comfort_since.pop(entity_id, None) is not None:
+            # Back in comfort within the reset delay: keep the integral, and
+            # do not count the time spent out of comfort.
+            existing = self._rooms.get(entity_id)
+            if existing is not None and existing.integral is not None:
+                existing.restore(existing.integral)
         controller = self._rooms.get(entity_id)
         if controller is None:
             controller = RoomController(self._config)
@@ -819,15 +829,28 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
             self._rooms[entity_id] = controller
         return controller
 
+    def _leave_room(self, entity_id: str) -> None:
+        """Note that a heat pump runs out of comfort; reset it once that lasts.
+
+        Its room control starts afresh only after ROOM_CONTROL_RESET_DELAY_SECONDS
+        out of comfort; a shorter spell keeps the integral.
+        """
+        now = datetime.now(UTC)
+        since = self._out_of_comfort_since.setdefault(entity_id, now)
+        if (now - since).total_seconds() >= ROOM_CONTROL_RESET_DELAY_SECONDS:
+            self._drop_room(entity_id)
+
     def _drop_room(self, entity_id: str) -> None:
         """Start a heat pump's room control afresh the next time it runs."""
         self._rooms.pop(entity_id, None)
         self._room_snapshots.pop(entity_id, None)
+        self._out_of_comfort_since.pop(entity_id, None)
 
     def _clear_rooms(self) -> None:
         """Start every room control afresh."""
         self._rooms.clear()
         self._room_snapshots.clear()
+        self._out_of_comfort_since.clear()
 
     def _power_ceiling(self, entity_id: str) -> PowerCeiling:
         """Return a heat pump's learned power ceiling, creating it when needed."""

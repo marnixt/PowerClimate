@@ -127,6 +127,10 @@ POWER_CEILING_LOWER_TIME_CONSTANT_SECONDS = 3600.0
 # A room controller's integral survives a restart or reload when it was saved
 # at most this long ago (and the preset and room target are unchanged).
 ROOM_SNAPSHOT_MAX_AGE_SECONDS = 30 * 60.0
+# A heat pump's room control starts afresh only once the pump has been out
+# of comfort (minimal, off) this long, so a moment out of comfort (a sensor
+# dropping out at start-up, say) does not cost its integral.
+ROOM_CONTROL_RESET_DELAY_SECONDS = 5 * 60.0
 
 # Setpoint offset configuration
 # Floor = current_temp + lower_offset (lower is typically negative or zero)

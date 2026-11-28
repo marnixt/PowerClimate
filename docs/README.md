@@ -291,8 +291,9 @@ Air heat pumps only:
   conditions still apply.
 - The minimal rules stay: an assist runs minimal when the room is at target or
   its off timer runs, and comfort only replaces the setpoint mode.
-- When the pump runs minimal or is off, its integral starts afresh once it
-  runs comfort again.
+- When the pump has run minimal or been off for 5 minutes, its integral
+  starts afresh once it runs comfort again. A shorter spell (a sensor dropping
+  out at start-up, say) keeps the integral.
 
 **Use it with a thermostat nobody sets by hand.** The setpoint it sends
 differs from the room target on purpose. If people also use that thermostat
