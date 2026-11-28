@@ -155,3 +155,21 @@ def test_ensure_temperature_keeps_setpoint_within_device_range() -> None:
     commander.last_temp_call.clear()
     asyncio.run(commander.ensure_temperature("climate.ac", 12.0))
     assert commander.call_service.await_args.args[2]["temperature"] == 16
+
+
+def test_a_heat_pump_that_is_only_read_never_gets_a_command() -> None:
+    """Whatever part of the staging asks, an observed heat pump is left alone."""
+    hass = SimpleNamespace(
+        states=SimpleNamespace(
+            get={"climate.tado": SimpleNamespace(state="off", attributes={})}.get
+        )
+    )
+    commander = DeviceCommander(
+        hass, lambda: False, is_observed=lambda entity_id: entity_id == "climate.tado"
+    )
+    commander.call_service = AsyncMock(return_value=True)
+
+    assert asyncio.run(commander.ensure_mode("climate.tado", HVACMode.HEAT, force=True)) is False
+    asyncio.run(commander.ensure_temperature("climate.tado", 23.0))
+
+    commander.call_service.assert_not_awaited()

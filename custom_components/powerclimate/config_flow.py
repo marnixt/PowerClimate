@@ -36,10 +36,12 @@ from .config_flow_handlers import (
 )
 from .const import (
     CONF_CLIMATE_ENTITY,
+    CONF_CONTROL_MODE,
     CONF_DEVICE_ID,
     CONF_DEVICES,
     CONF_ENTRY_NAME,
     CONF_MIRROR_CLIMATE_ENTITIES,
+    CONTROL_MODE_OBSERVE,
     DEFAULT_ENTRY_NAME,
     DOMAIN,
 )
@@ -72,6 +74,41 @@ class _DeviceFlowMixin:
 
     async def _finish_device_flow(self) -> config_entries.ConfigFlowResult:
         raise NotImplementedError
+
+    def _target_conflict(self, device: dict[str, Any]) -> dict[str, str]:
+        """Refuse a heat pump that sets the target and is also controlled.
+
+        A thermostat PowerClimate takes its target from (its schedule, app or
+        buttons) would get PowerClimate's setpoints back, and a thermostat
+        with a schedule counts those as a manual change and leaves it. Such a
+        heat pump must be one PowerClimate only reads.
+        """
+        if (
+            device.get(CONF_CLIMATE_ENTITY) in self._target_sources()
+            and device.get(CONF_CONTROL_MODE) != CONTROL_MODE_OBSERVE
+        ):
+            return {"base": "target_source_controlled"}
+        return {}
+
+    def _target_sources(self) -> list[str]:
+        """Return the thermostats PowerClimate takes its target from."""
+        return list(self._entry_data.get(CONF_MIRROR_CLIMATE_ENTITIES) or [])
+
+    def _suggest_role(
+        self,
+        defaults: dict[str, Any],
+        climate_entity: str | None,
+        existing: dict[str, Any] | None,
+        user_input: dict[str, Any] | None,
+    ) -> dict[str, Any]:
+        """Suggest Only read for a new heat pump that sets the target."""
+        if (
+            user_input is None
+            and climate_entity in self._target_sources()
+            and not (existing or {}).get(CONF_CONTROL_MODE)
+        ):
+            defaults[CONF_CONTROL_MODE] = CONTROL_MODE_OBSERVE
+        return defaults
 
     async def async_step_select_devices(
         self, user_input: dict[str, Any] | None = None
@@ -118,6 +155,8 @@ class _DeviceFlowMixin:
                 self._used_ids,
             )
             if not errors and device:
+                errors = self._target_conflict(device)
+            if not errors and device:
                 self._water_device = device
                 self._used_ids.add(device[CONF_DEVICE_ID])
 
@@ -125,7 +164,12 @@ class _DeviceFlowMixin:
                     return await self.async_step_air_device()
                 return await self._finish_device_flow()
 
-        defaults = water_device_defaults(existing, user_input)
+        defaults = self._suggest_role(
+            water_device_defaults(existing, user_input),
+            self._water_entity,
+            existing,
+            user_input,
+        )
         schema = build_water_device_schema(defaults)
         return self.async_show_form(
             step_id="water_device",
@@ -153,6 +197,8 @@ class _DeviceFlowMixin:
                 self._used_ids,
             )
             if not errors and device:
+                errors = self._target_conflict(device)
+            if not errors and device:
                 self._air_devices.append(device)
                 self._used_ids.add(device[CONF_DEVICE_ID])
                 self._air_device_index += 1
@@ -161,7 +207,12 @@ class _DeviceFlowMixin:
                     return await self.async_step_air_device()
                 return await self._finish_device_flow()
 
-        defaults = air_device_defaults(existing, user_input)
+        defaults = self._suggest_role(
+            air_device_defaults(existing, user_input),
+            current_entity,
+            existing,
+            user_input,
+        )
         schema = build_air_device_schema(defaults)
         hp_number = self._air_device_index + 1
         if self._water_device:

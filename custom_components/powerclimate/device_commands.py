@@ -43,6 +43,7 @@ class DeviceCommander:
         hass: HomeAssistant,
         is_off: Callable[[], bool],
         context: Context | None = None,
+        is_observed: Callable[[str], bool] | None = None,
     ) -> None:
         """Initialize the commander.
 
@@ -51,9 +52,12 @@ class DeviceCommander:
             is_off: Returns True while PowerClimate itself is OFF; commands are
                 then skipped unless explicitly allowed.
             context: Context attached to every service call.
+            is_observed: Returns True for a heat pump PowerClimate only reads;
+                it never gets a mode or setpoint, whatever asks for one.
         """
         self.hass = hass
         self._is_off = is_off
+        self._is_observed = is_observed or (lambda _entity_id: False)
         self.context = context or Context()
         self.device_modes: dict[str, HVACMode] = {}
         self.device_targets: dict[str, float] = {}
@@ -130,8 +134,12 @@ class DeviceCommander:
         fallback when the state is unavailable.
 
         Returns:
-            True when the device is (now) in the requested mode.
+            True when the device is (now) in the requested mode. Always
+            False for a heat pump PowerClimate only reads.
         """
+        if self._is_observed(entity_id):
+            _LOGGER.debug("Not changing the mode of %s: it is only read", entity_id)
+            return False
         state = self.hass.states.get(entity_id)
         if state is not None:
             if state.state == mode:
@@ -162,8 +170,12 @@ class DeviceCommander:
         call is skipped when the device already reports the target, or when we
         already sent this target and the device's setpoint has not changed
         since (devices may round without advertising a step). A setpoint
-        changed externally is therefore re-applied.
+        changed externally is therefore re-applied. A heat pump PowerClimate
+        only reads never gets a setpoint.
         """
+        if self._is_observed(entity_id):
+            _LOGGER.debug("Not changing the setpoint of %s: it is only read", entity_id)
+            return
         temperature = self._snap_to_step(entity_id, temperature)
         reported = self.reported_setpoint(entity_id)
         if reported is not None and abs(reported - temperature) < SETPOINT_COMPARISON_THRESHOLD:

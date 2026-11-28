@@ -14,6 +14,7 @@ from custom_components.powerclimate.const import (
     MODE_BOOST,
     MODE_COMFORT,
     MODE_MINIMAL,
+    MODE_OBSERVE,
     MODE_OFF,
     MODE_SETPOINT,
     MODE_SUPPLY_ADVICE,
@@ -40,6 +41,8 @@ def fake_config(**overrides) -> SimpleNamespace:
         "device_room_control_ti_minutes": lambda _device, _index: 30.0,
         "device_room_control_td_minutes": lambda _device, _index: 0.0,
         "device_room_control_power_limit_w": lambda _device: None,
+        "device_observed": lambda _device: False,
+        "observed_entities": set,
         "is_water_device": lambda _device, _index: False,
         "assist_water_temp_threshold": 40.0,
         "assist_off_eta_threshold_minutes": 15.0,
@@ -1295,3 +1298,103 @@ def test_assist_heating_reads_air_heat_pump_modes() -> None:
     assert not entity._assist_heating(
         {"climate.air1": {"hvac_mode": "off"}, "climate.air2": {"hvac_mode": "dry"}}
     )
+
+
+# ---------------------------------------------------------------------------
+# Heat pumps PowerClimate only reads (control mode "observe")
+# ---------------------------------------------------------------------------
+
+OBSERVED_TADO = {
+    CONF_CLIMATE_ENTITY: "climate.tado",
+    CONF_ALLOW_ON_OFF_CONTROL: True,
+    "control_mode": "observe",
+}
+
+
+def _observing_config(**overrides):
+    return fake_config(
+        device_observed=lambda device: device.get("control_mode") == "observe",
+        observed_entities=lambda: {"climate.tado"},
+        **overrides,
+    )
+
+
+def test_observed_water_heat_pump_gets_nothing_but_feeds_the_assists() -> None:
+    entity = make_entity()
+    entity._config = _observing_config(get_water_device=lambda: (OBSERVED_TADO, 0))
+    entity._attr_hvac_mode = HVACMode.HEAT
+    entity._commands = MagicMock(ensure_mode=AsyncMock())
+    entity._calculate_mode_target = MagicMock()
+    entity._hp_modes = {}
+    desired_devices: set[str] = set()
+    desired_targets: dict[str, float] = {}
+
+    result = asyncio.run(
+        entity._process_water_device(
+            {"climate.tado": {"hvac_mode": "off", "water_temperature": 42.0}},
+            desired_devices,
+            desired_targets,
+        )
+    )
+
+    # A water mode, so the assists still get the supply temperature.
+    assert result == "water_hp_only"
+    assert entity._hp_modes == {"climate.tado": MODE_OBSERVE}
+    assert desired_devices == set()
+    assert desired_targets == {}
+    entity._commands.ensure_mode.assert_not_awaited()
+    entity._calculate_mode_target.assert_not_called()
+
+
+def test_observed_water_heat_pump_stays_on_when_powerclimate_turns_off() -> None:
+    entity = make_entity()
+    entity._config = _observing_config(get_water_device=lambda: (OBSERVED_TADO, 0))
+    entity._commands = MagicMock(ensure_mode=AsyncMock())
+    entity._hp_modes = {}
+
+    asyncio.run(entity._turn_off_water_device({"climate.tado": {"hvac_mode": "heat"}}))
+
+    entity._commands.ensure_mode.assert_not_awaited()
+    assert entity._hp_modes == {"climate.tado": MODE_OBSERVE}
+
+
+def test_observed_air_heat_pump_is_left_alone() -> None:
+    entity = _make_main_only_entity(water=False)
+    entity._attr_preset_mode = "none"
+    observed_entity = "climate.air2"
+    entity._config.device_observed = (
+        lambda device: device[CONF_CLIMATE_ENTITY] == observed_entity
+    )
+
+    desired = _process_main_only(entity)
+
+    timer_updates = entity._assist_controller.update_timers.call_args_list
+    assert all(call.args[0] != observed_entity for call in timer_updates)
+    assert observed_entity not in desired
+    assert entity._hp_modes[observed_entity] == MODE_OBSERVE
+
+
+def test_boost_and_away_leave_an_observed_heat_pump_alone() -> None:
+    entity = make_entity()
+    entity._config = _observing_config(
+        devices=[OBSERVED_TADO],
+        get_air_devices=lambda: [(1, OBSERVED_TADO)],
+        is_water_device=lambda _device, _index: True,
+    )
+    entity._attr_hvac_mode = HVACMode.HEAT
+    entity._commands = MagicMock(ensure_mode=AsyncMock(), ensure_temperature=AsyncMock())
+    entity._assist_controller = MagicMock()
+    entity._hp_modes = {}
+    entity._get_device_payloads = MagicMock(
+        return_value={"climate.tado": {"hvac_mode": "heat", "current_temperature": 19.0}}
+    )
+    entity.async_write_ha_state = MagicMock()
+    entity._emit_summary = MagicMock()
+    entity._apply_staging = AsyncMock()
+
+    asyncio.run(entity._apply_boost_mode())
+    asyncio.run(entity._apply_away_mode())
+
+    entity._commands.ensure_mode.assert_not_awaited()
+    entity._commands.ensure_temperature.assert_not_awaited()
+    assert entity._hp_modes["climate.tado"] == MODE_OBSERVE

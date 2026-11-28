@@ -42,6 +42,12 @@ CONF_DEVICE_ID = "id"
 CONF_DEVICE_NAME = "name"
 CONF_DEVICE_ROLE = "device_role"
 CONF_ALLOW_ON_OFF_CONTROL = "allow_on_off_control"
+# What PowerClimate does with a heat pump: "controlled" sends setpoints and
+# (with on/off control) modes; "observe" sends nothing and only reads it.
+CONF_CONTROL_MODE = "control_mode"
+CONTROL_MODE_CONTROLLED = "controlled"
+CONTROL_MODE_OBSERVE = "observe"
+CONTROL_MODES = (CONTROL_MODE_CONTROLLED, CONTROL_MODE_OBSERVE)
 
 # Device role values
 DEVICE_ROLE_WATER = "water"
@@ -54,6 +60,8 @@ MODE_MINIMAL = "minimal"
 MODE_SUPPLY_ADVICE = "supply_advice"
 MODE_COMFORT = "comfort"
 MODE_OFF = "off"
+# A heat pump PowerClimate only reads (control mode "observe").
+MODE_OBSERVE = "observe"
 
 # Preset modes of the climate entity
 PRESET_NONE = "none"

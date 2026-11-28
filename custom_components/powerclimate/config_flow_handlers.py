@@ -17,6 +17,7 @@ from .const import (
     CONF_ASSIST_OFF_ETA_THRESHOLD_MINUTES,
     CONF_ASSIST_ON_ETA_THRESHOLD_MINUTES,
     CONF_CLIMATE_ENTITY,
+    CONF_CONTROL_MODE,
     CONF_DEVICE_ID,
     CONF_DEVICE_NAME,
     CONF_DEVICE_ROLE,
@@ -37,6 +38,8 @@ from .const import (
     CONF_UPPER_SETPOINT_OFFSET_COOLING,
     CONF_UPPER_SETPOINT_OFFSET_HEATING,
     CONF_WATER_SENSOR,
+    CONTROL_MODE_CONTROLLED,
+    CONTROL_MODES,
     DEFAULT_ENTRY_NAME,
     DEFAULT_LOWER_SETPOINT_OFFSET_ASSIST,
     DEFAULT_LOWER_SETPOINT_OFFSET_COOLING,
@@ -95,6 +98,25 @@ def ti_minutes_selector() -> Any:
     return selector(
         {"number": {"min": 5, "max": 240, "step": 1, "unit_of_measurement": "min"}}
     )
+
+
+def control_mode_selector() -> Any:
+    """Create a selector for what PowerClimate does with a heat pump."""
+    return selector(
+        {
+            "select": {
+                "options": list(CONTROL_MODES),
+                "mode": "list",
+                "translation_key": "control_mode",
+            }
+        }
+    )
+
+
+def control_mode_input(user_input: dict[str, Any]) -> str:
+    """Return the submitted control mode; anything unknown means controlled."""
+    value = user_input.get(CONF_CONTROL_MODE)
+    return value if value in CONTROL_MODES else CONTROL_MODE_CONTROLLED
 
 
 def td_minutes_selector() -> Any:
@@ -480,6 +502,7 @@ def process_select_devices_input(
 
 
 WATER_DEVICE_DEFAULTS: dict[str, Any] = {
+    CONF_CONTROL_MODE: CONTROL_MODE_CONTROLLED,
     CONF_ENERGY_SENSOR: None,
     CONF_WATER_SENSOR: None,
     CONF_LOWER_SETPOINT_OFFSET_HEATING: DEFAULT_LOWER_SETPOINT_OFFSET_HP1,
@@ -491,6 +514,7 @@ WATER_DEVICE_DEFAULTS: dict[str, Any] = {
 }
 
 AIR_DEVICE_DEFAULTS: dict[str, Any] = {
+    CONF_CONTROL_MODE: CONTROL_MODE_CONTROLLED,
     CONF_ENERGY_SENSOR: None,
     CONF_LOWER_SETPOINT_OFFSET_HEATING: DEFAULT_LOWER_SETPOINT_OFFSET_ASSIST,
     CONF_UPPER_SETPOINT_OFFSET_HEATING: DEFAULT_UPPER_SETPOINT_OFFSET_ASSIST,
@@ -541,6 +565,7 @@ def build_water_device_schema(defaults: dict[str, Any]) -> vol.Schema:
     control_fields = build_fields(
         defaults,
         (
+            (CONF_CONTROL_MODE, control_mode_selector()),
             (CONF_LOWER_SETPOINT_OFFSET_HEATING, lower_offset_selector()),
             (CONF_UPPER_SETPOINT_OFFSET_HEATING, upper_offset_selector()),
             (CONF_ALLOW_ON_OFF_CONTROL, bool),
@@ -594,6 +619,7 @@ def process_water_device_input(
         CONF_CLIMATE_ENTITY: climate_entity,
         CONF_ENERGY_SENSOR: energy_sensor,
         CONF_WATER_SENSOR: water_sensor,
+        CONF_CONTROL_MODE: control_mode_input(user_input),
         CONF_ALLOW_ON_OFF_CONTROL: bool(
             user_input.get(CONF_ALLOW_ON_OFF_CONTROL, False)
         ),
@@ -644,7 +670,11 @@ def build_air_device_schema(defaults: dict[str, Any]) -> vol.Schema:
     control_fields = {
         **build_fields(
             defaults,
-            ((CONF_ALLOW_ON_OFF_CONTROL, bool), *room_control_fields()),
+            (
+                (CONF_CONTROL_MODE, control_mode_selector()),
+                (CONF_ALLOW_ON_OFF_CONTROL, bool),
+                *room_control_fields(),
+            ),
         ),
         **build_fields(
             defaults,
@@ -706,6 +736,7 @@ def process_air_device_input(
         CONF_DEVICE_ROLE: DEVICE_ROLE_AIR,
         CONF_CLIMATE_ENTITY: climate_entity,
         CONF_ENERGY_SENSOR: energy_sensor,
+        CONF_CONTROL_MODE: control_mode_input(user_input),
         CONF_ALLOW_ON_OFF_CONTROL: bool(
             user_input.get(CONF_ALLOW_ON_OFF_CONTROL, False)
         ),

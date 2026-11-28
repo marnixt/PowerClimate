@@ -14,6 +14,7 @@ from ..const import (
     MODE_BOOST,
     MODE_COMFORT,
     MODE_MINIMAL,
+    MODE_OBSERVE,
     MODE_OFF,
     MODE_SETPOINT,
     MODE_SUPPLY_ADVICE,
@@ -47,6 +48,7 @@ class PowerClimateHeatPumpModeSensor(SummaryPayloadSensor):
         MODE_BOOST,
         MODE_SUPPLY_ADVICE,
         MODE_COMFORT,
+        MODE_OBSERVE,
     ]
     _attr_icon = "mdi:engine-outline"
 

@@ -13,6 +13,7 @@ from custom_components.powerclimate.const import (
     CONF_ASSIST_STALL_TEMP_DELTA,
     CONF_ASSIST_TIMER_SECONDS,
     CONF_ASSIST_WATER_TEMP_THRESHOLD,
+    CONF_CONTROL_MODE,
     CONF_DEVICE_ROLE,
     CONF_DEVICES,
     CONF_LOWER_SETPOINT_OFFSET_COOLING,
@@ -20,6 +21,7 @@ from custom_components.powerclimate.const import (
     CONF_MAX_SETPOINT_OVERRIDE,
     CONF_MIN_SETPOINT_OVERRIDE,
     CONF_MIRROR_CLIMATE_ENTITIES,
+    CONF_ROOM_CONTROL,
     CONF_ROOM_CONTROL_POWER_LIMIT_W,
     CONF_ROOM_CONTROL_TD_MINUTES,
     CONF_SUPPLY_ADVICE_SENSOR,
@@ -369,3 +371,25 @@ def test_room_control_derivative_time_defaults_per_role() -> None:
     set_ = {**air, CONF_ROOM_CONTROL_TD_MINUTES: 20}
     assert accessor.device_room_control_td_minutes(off, 1) == 0.0
     assert accessor.device_room_control_td_minutes(set_, 1) == 20.0
+
+
+def test_observed_heat_pumps() -> None:
+    observed = {
+        CONF_DEVICE_ROLE: DEVICE_ROLE_WATER,
+        "climate_entity_id": "climate.tado",
+        CONF_CONTROL_MODE: "observe",
+        CONF_ROOM_CONTROL: True,
+    }
+    controlled = {
+        CONF_DEVICE_ROLE: DEVICE_ROLE_AIR,
+        "climate_entity_id": "climate.airco",
+        CONF_ROOM_CONTROL: True,
+    }
+    accessor = _make_accessor({CONF_DEVICES: [observed, controlled]})
+
+    assert accessor.device_observed(observed) is True
+    assert accessor.device_observed(controlled) is False
+    assert accessor.observed_entities() == {"climate.tado"}
+    # A heat pump PowerClimate only reads never takes part in room control.
+    assert accessor.device_room_control(observed) is False
+    assert accessor.device_room_control(controlled) is True

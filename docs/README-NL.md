@@ -14,7 +14,8 @@ per apparaat. De release notes staan in de [CHANGELOG](../CHANGELOG.md).
 - **Offsets en grenzen**: onder- en bovenoffsets per apparaat voor verwarmen en koelen, en een globaal minimum en maximum setpoint.
 - **Assists handmatig of automatisch aan/uit**: optionele timers en bescherming tegen pendelen.
 - **Presets**: `none`, `boost`, `away`, `main only` en `supply advice`.
-- **Thermostaat-mirroring**: setpointwijzigingen op gekozen thermostaten worden naar PowerClimate gekopieerd; hun HVAC aan/uit wordt genegeerd.
+- **Doel volgen van thermostaat**: setpointwijzigingen op gekozen thermostaten (schema, app of knoppen) worden het doel van PowerClimate; alleen in die richting, en hun HVAC aan/uit wordt genegeerd.
+- **Rol per warmtepomp**: *Gestuurd* (PowerClimate stuurt setpoints en standen) of *Alleen meten* (PowerClimate stuurt niets en gebruikt alleen de metingen).
 - **Diagnostiek**: een modussensor per warmtepomp, temperatuurverloop, totaal vermogen en een diagnostiekdownload.
 - **Standaard HA services**: PowerClimate stuurt bestaande `climate.*` entities via Home Assistant.
 
@@ -39,14 +40,14 @@ Kopieer de map `custom_components/powerclimate/` naar `config/custom_components/
 
 1. Ga naar **Instellingen → Apparaten & diensten → Integratie toevoegen → PowerClimate**.
 2. Geef de hub een naam en kies een of meer ruimtetemperatuursensoren; PowerClimate gebruikt het gemiddelde van de beschikbare waarden.
-3. Kies optioneel thermostaten om te mirroren. Alleen numerieke setpointwijzigingen worden gemirrord; HVAC-moduswijzigingen van die thermostaten worden genegeerd.
-4. Kies de warmtepompen: één optionele waterwarmtepomp (0 of 1) en nul of meer luchtwarmtepompen. De eerste gemirrorde thermostaat staat vooraf ingevuld als waterwarmtepomp.
+3. Kies optioneel thermostaten om **het doel van te volgen**. Wijzigt iemand het setpoint van zo'n thermostaat (schema, app of knoppen), dan wordt dat het doel van PowerClimate. Alleen numerieke setpointwijzigingen tellen; HVAC-moduswijzigingen van die thermostaten worden genegeerd, en PowerClimate schrijft zijn doel nooit terug.
+4. Kies de warmtepompen: één optionele waterwarmtepomp (0 of 1) en nul of meer luchtwarmtepompen. De eerste thermostaat waarvan je het doel volgt, staat vooraf ingevuld als waterwarmtepomp.
 
    ![Water- en luchtwarmtepompen kiezen.](images/config-select-devices.png)
 
 5. Stel elke warmtepomp op een eigen pagina in:
-   - **Waterwarmtepomp**: vermogenssensor, water- (aanvoer)temperatuursensor, verwarmingsoffsets, of PowerClimate hem aan en uit mag zetten, en [kamerregeling](#kamerregeling-preset-comfort).
-   - **Luchtwarmtepompen**: vermogenssensor, offsets voor verwarmen en koelen, of PowerClimate hem aan en uit mag zetten, en [kamerregeling](#kamerregeling-preset-comfort).
+   - **Waterwarmtepomp**: vermogenssensor, water- (aanvoer)temperatuursensor, [rol](#rol-van-een-warmtepomp), verwarmingsoffsets, of PowerClimate hem aan en uit mag zetten, en [kamerregeling](#kamerregeling-preset-comfort).
+   - **Luchtwarmtepompen**: vermogenssensor, offsets voor verwarmen en koelen, [rol](#rol-van-een-warmtepomp), of PowerClimate hem aan en uit mag zetten, en [kamerregeling](#kamerregeling-preset-comfort).
 
    ![Een luchtwarmtepomp instellen.](images/config-air-device.png)
 
@@ -55,9 +56,28 @@ meet. De onderste verwarmingsoffset loopt van −10 tot 0 °C en de bovenste van
 0 tot 10 °C (bij koelen hetzelfde). Stel de onderste verwarmingsoffset zo in
 dat de warmtepomp bijna, maar niet helemaal stopt.
 
+### Rol van een warmtepomp
+
+Elke warmtepomp heeft een **Rol** in zijn sectie Regelgedrag:
+
+- **Gestuurd** (standaard): PowerClimate stuurt hem setpoints, en met
+  aan/uit-regeling ook standen. Offsets, aan/uit-regeling, kamerregeling en de
+  presets gelden.
+- **Alleen meten**: PowerClimate stuurt hem niets, in geen enkele preset (ook
+  niet bij boost, away en comfort). Hij gebruikt alleen de metingen: de
+  aanvoertemperatuur (voor de assist-conditie *water op of boven de drempel*),
+  het vermogen en of hij draait. Offsets, aan/uit-regeling en kamerregeling
+  worden genegeerd, en zijn modussensor toont `observe`.
+
+Een thermostaat waarvan je het doel volgt en die ook een van de warmtepompen
+is, moet **Alleen meten** zijn: anders stuurt PowerClimate hem setpoints, en
+een thermostaat met een schema ziet dat als een handmatige wijziging en verlaat
+zijn schema. De instellingen weigeren die combinatie, en stellen voor zo'n
+thermostaat Alleen meten voor.
+
 Later wijzigen gaat via de knop **Configureren** van de hub: **Instellingen
-wijzigen** (naam, ruimtesensoren, gemirrorde thermostaten en apparaten),
-**Geavanceerde opties** en **Experimenteel**.
+wijzigen** (naam, ruimtesensoren, thermostaten om het doel van te volgen en
+apparaten), **Geavanceerde opties** en **Experimenteel**.
 
 ![Het optiemenu.](images/options-menu.png)
 
@@ -286,11 +306,12 @@ Alleen voor luchtwarmtepompen:
 
 **Gebruik het met een thermostaat die niemand met de hand bedient.** Het
 setpoint dat de regeling stuurt, wijkt bewust af van het kamerdoel. Als
-bewoners die thermostaat ook gebruiken (knoppen, app of schema) en hij is
-gespiegeld, zien ze dat setpoint, en kan de thermostaat zijn schema verlaten
-omdat hij de wijziging als handmatig ziet. Houd de thermostaat die bewoners
-gebruiken gescheiden van het apparaat dat de warmtepomp aanstuurt, of laat de
-kamerregeling voor die warmtepomp uit.
+bewoners die thermostaat ook gebruiken (knoppen, app of schema), zien ze dat
+setpoint, en kan de thermostaat zijn schema verlaten omdat hij de wijziging
+als handmatig ziet. Houd de thermostaat die bewoners gebruiken gescheiden van
+het apparaat dat de warmtepomp aanstuurt, of geef die warmtepomp de
+[rol](#rol-van-een-warmtepomp) Alleen meten (de kamerregeling geldt dan niet
+voor hem).
 
 Zet het per warmtepomp aan onder **Configureren → Instellingen wijzigen**, in de
 sectie **Regelgedrag** van de pagina van de warmtepomp (**Kamerregeling

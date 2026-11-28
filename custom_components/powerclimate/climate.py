@@ -42,6 +42,7 @@ from .const import (
     DOMAIN,
     MODE_BOOST,
     MODE_COMFORT,
+    MODE_OBSERVE,
     MODE_OFF,
     PRESET_AWAY,
     PRESET_BOOST,
@@ -152,8 +153,12 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
         # Learned maximum power per air heat pump; kept while the entity
         # lives, whatever its room controller does, and stored.
         self._power_ceilings: dict[str, PowerCeiling] = {}
+        # Heat pumps PowerClimate only reads never get a command, whatever
+        # part of the staging asks for one.
         self._commands = DeviceCommander(
-            hass, lambda: self.hvac_mode == HVACMode.OFF
+            hass,
+            lambda: self.hvac_mode == HVACMode.OFF,
+            is_observed=lambda entity_id: entity_id in self._config.observed_entities(),
         )
 
         self._active_devices: set[str] = set()
@@ -515,6 +520,13 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
         payload = device_payloads.get(entity_id, {})
         water_temp = safe_float(payload.get("water_temperature"))
 
+        if self._config.device_observed(device):
+            # Only read: its supply temperature still feeds the assist
+            # conditions, but it gets no mode or setpoint.
+            self._hp_modes[entity_id] = MODE_OBSERVE
+            self._drop_room(entity_id)
+            return "off" if self._is_cooling() else "water_hp_only"
+
         # Water HP cannot cool; turn it off while cooling mode is active
         if self._is_cooling():
             hvac_mode = str(payload.get("hvac_mode") or "").lower()
@@ -672,6 +684,13 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
                 # count as running in the wrong mode and was switched to heat.
                 self._assist_modes[entity_id] = MODE_OFF
                 self._hp_modes[entity_id] = MODE_OFF
+                continue
+
+            if self._config.device_observed(device):
+                # Only read: no timers, no mode, no setpoint.
+                self._assist_modes[entity_id] = MODE_OBSERVE
+                self._hp_modes[entity_id] = MODE_OBSERVE
+                self._drop_room(entity_id)
                 continue
 
             if (
@@ -1058,6 +1077,8 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
         for index, device in enumerate(devices):
             if not device.get(CONF_ALLOW_ON_OFF_CONTROL) or not device.get(CONF_CLIMATE_ENTITY):
                 continue
+            if self._config.device_observed(device):
+                continue
             if self._is_cooling() and self._config.is_water_device(device, index):
                 continue
             await self._commands.ensure_mode(device.get(CONF_CLIMATE_ENTITY), active_hvac)
@@ -1068,6 +1089,9 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
         for index, device in enumerate(devices):
             entity_id = device.get(CONF_CLIMATE_ENTITY)
             if not entity_id:
+                continue
+            if self._config.device_observed(device):
+                self._hp_modes[entity_id] = MODE_OBSERVE
                 continue
 
             # Water HP cannot cool; skip in cooling mode
@@ -1107,7 +1131,7 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
         """
         # Turn off assist pumps with control enabled
         for _index, device in self._config.get_air_devices():
-            if not device.get(CONF_ALLOW_ON_OFF_CONTROL):
+            if not device.get(CONF_ALLOW_ON_OFF_CONTROL) or self._config.device_observed(device):
                 continue
             entity_id = str(device.get(CONF_CLIMATE_ENTITY) or "").strip()
             if not entity_id:
@@ -1134,6 +1158,9 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
         device, _index = water_device_tuple
         entity_id = str(device.get(CONF_CLIMATE_ENTITY) or "").strip()
         if not entity_id:
+            return
+        if self._config.device_observed(device):
+            self._hp_modes[entity_id] = MODE_OBSERVE
             return
 
         payload = dict(device_payloads.get(entity_id, {}) or {})

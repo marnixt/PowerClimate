@@ -16,6 +16,8 @@ from .const import (
     CONF_ASSIST_STALL_TEMP_DELTA,
     CONF_ASSIST_TIMER_SECONDS,
     CONF_ASSIST_WATER_TEMP_THRESHOLD,
+    CONF_CLIMATE_ENTITY,
+    CONF_CONTROL_MODE,
     CONF_DEVICE_ROLE,
     CONF_DEVICES,
     CONF_LOWER_SETPOINT_OFFSET_COOLING,
@@ -35,6 +37,7 @@ from .const import (
     CONF_SUPPLY_PI_TI_MINUTES,
     CONF_UPPER_SETPOINT_OFFSET_COOLING,
     CONF_UPPER_SETPOINT_OFFSET_HEATING,
+    CONTROL_MODE_OBSERVE,
     DEFAULT_LOWER_SETPOINT_OFFSET_ASSIST,
     DEFAULT_LOWER_SETPOINT_OFFSET_COOLING,
     DEFAULT_LOWER_SETPOINT_OFFSET_HP1,
@@ -232,9 +235,24 @@ class ConfigAccessor:
             if self.is_air_device(device, index)
         ]
 
+    def device_observed(self, device: dict[str, Any]) -> bool:
+        """Check if PowerClimate only reads a heat pump and sends it nothing."""
+        return device.get(CONF_CONTROL_MODE) == CONTROL_MODE_OBSERVE
+
+    def observed_entities(self) -> set[str]:
+        """Return the climate entities of the heat pumps PowerClimate only reads."""
+        return {
+            str(device.get(CONF_CLIMATE_ENTITY))
+            for device in self.devices
+            if self.device_observed(device) and device.get(CONF_CLIMATE_ENTITY)
+        }
+
     def device_room_control(self, device: dict[str, Any]) -> bool:
-        """Check if a heat pump takes part in the room control (comfort preset)."""
-        return bool(device.get(CONF_ROOM_CONTROL, False))
+        """Check if a heat pump takes part in the room control (comfort preset).
+
+        A heat pump PowerClimate only reads never does.
+        """
+        return bool(device.get(CONF_ROOM_CONTROL, False)) and not self.device_observed(device)
 
     def device_room_control_ti_minutes(self, device: dict[str, Any], index: int) -> float:
         """Get a heat pump's room control integral time in minutes."""
