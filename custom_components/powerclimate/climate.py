@@ -50,6 +50,8 @@ from .const import (
     PRESET_MAIN_ONLY,
     PRESET_NONE,
     PRESET_SUPPLY_ADVICE,
+    ROOM_CONTROL_ASSIST_MIN_OFFSET,
+    ROOM_CONTROL_ASSIST_RAMP_PER_MINUTE,
     ROOM_CONTROL_RESET_DELAY_SECONDS,
     TEMPERATURE_CHANGE_THRESHOLD,
 )
@@ -1079,6 +1081,13 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
                             if is_water
                             else self._power_ceiling(device[CONF_CLIMATE_ENTITY])
                         ),
+                        # An assist keeps running at low power near the
+                        # target and starts gently.
+                        min_offset=None if is_water else ROOM_CONTROL_ASSIST_MIN_OFFSET,
+                        ramp_per_minute=(
+                            None if is_water else ROOM_CONTROL_ASSIST_RAMP_PER_MINUTE
+                        ),
+                        current_setpoint=current_target,
                         now=datetime.now(UTC),
                     )
                 )

@@ -101,6 +101,8 @@ def simulate(
     lower_offset: float = 0.0,
     upper_offset: float = 4.0,
     learn_ceiling: bool = True,
+    min_offset: float | None = None,
+    ramp_per_minute: float | None = None,
 ) -> Trace:
     """Run the room control against the model and return the trace."""
     controller = RoomController(_Tuning())
@@ -138,6 +140,9 @@ def simulate(
             td_minutes=td_minutes,
             power=output_kw / room_model.cop * 1000.0,
             ceiling=ceiling,
+            min_offset=min_offset,
+            ramp_per_minute=ramp_per_minute,
+            current_setpoint=setpoint,
             now=now,
         )
         if correction is not None:

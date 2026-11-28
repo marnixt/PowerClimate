@@ -4,6 +4,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from .const import ROOM_CONTROL_ASSIST_OFF_MARGIN
+
 if TYPE_CHECKING:
     from .config_accessor import ConfigAccessor
 
@@ -35,6 +37,7 @@ class AssistConditionChecker:
         room_derivative: float | None,
         hvac_mode: str = _HVAC_HEAT,
         water_at_limit: bool | None = None,
+        room_control: bool = False,
     ) -> ConditionResult:
         """Check if any assist ON condition is met.
 
@@ -44,6 +47,11 @@ class AssistConditionChecker:
         water_at_limit comes from the water heat pump's room control: False
         while it can still push harder, which holds stalled_below_target
         back. None (no room control) leaves the condition as is.
+
+        room_control: the pump's own room control runs (comfort preset).
+        stalled_below_target then fires as soon as the room is below target
+        (no stall delta): the pump starts early, at low power, instead of
+        late and flat out.
         """
         if hvac_mode == _HVAC_COOL:
             result = self._check_eta_high_cool(room_temp, target_temp, room_eta_minutes)
@@ -61,7 +69,8 @@ class AssistConditionChecker:
         if result.met:
             return result
         result = self._check_stalled_below_target(
-            room_temp, target_temp, room_derivative, water_at_limit
+            room_temp, target_temp, room_derivative, water_at_limit,
+            stall_delta=0.0 if room_control else None,
         )
         if result.met:
             return result
@@ -81,7 +90,9 @@ class AssistConditionChecker:
         room_control: the pump's room control runs (comfort preset). eta_low
         does not count then: the room control looks ahead and eases off
         itself, so the pump slows down and keeps running instead of stopping
-        short of the target.
+        short of the target. Nor does stalled_at_target, and overshoot only
+        counts from ROOM_CONTROL_ASSIST_OFF_MARGIN above target: at target
+        the pump keeps running at low power.
         """
         if room_control:
             room_eta_minutes = None
@@ -100,9 +111,12 @@ class AssistConditionChecker:
         result = self._check_eta_low(room_eta_minutes)
         if result.met:
             return result
-        result = self._check_overshoot(room_temp, target_temp)
+        margin = ROOM_CONTROL_ASSIST_OFF_MARGIN if room_control else 0.0
+        result = self._check_overshoot(room_temp, target_temp, margin)
         if result.met:
             return result
+        if room_control:
+            return ConditionResult.not_met()
         result = self._check_stalled_at_target(room_temp, target_temp, room_derivative)
         if result.met:
             return result
@@ -140,15 +154,17 @@ class AssistConditionChecker:
 
     def _check_stalled_below_target(self, room_temp: float | None, target_temp: float | None,
                                     room_derivative: float | None,
-                                    water_at_limit: bool | None = None) -> ConditionResult:
-        """Room below target and not warming up.
+                                    water_at_limit: bool | None = None,
+                                    stall_delta: float | None = None) -> ConditionResult:
+        """Room below target (by more than the stall delta) and not warming up.
 
         With room control the water heat pump pushes harder first; the
         assist only joins once it cannot push further.
         """
         if water_at_limit is False:
             return ConditionResult.not_met()
-        stall_delta = self._config.assist_stall_temp_delta
+        if stall_delta is None:
+            stall_delta = self._config.assist_stall_temp_delta
         if (room_derivative is not None and room_derivative <= 0.0
             and room_temp is not None and target_temp is not None
             and room_temp < (target_temp - stall_delta)):
@@ -189,8 +205,10 @@ class AssistConditionChecker:
         self,
         room_temp: float | None,
         target_temp: float | None,
+        margin: float = 0.0,
     ) -> ConditionResult:
-        if room_temp is not None and target_temp is not None and room_temp >= target_temp:
+        if (room_temp is not None and target_temp is not None
+                and room_temp >= target_temp + margin):
             return ConditionResult(met=True, name="overshoot")
         return ConditionResult.not_met()
 

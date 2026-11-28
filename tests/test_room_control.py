@@ -384,3 +384,90 @@ def test_a_fixed_power_limit_overrides_the_learned_ceiling() -> None:
     _run(controller, T0, 5, **kwargs)
 
     assert controller.summary["room_pi_power_limited"] is True
+
+
+# ---------------------------------------------------------------------------
+# Assist pump: floor (keeps running at low power) and ramp (starts gently)
+# ---------------------------------------------------------------------------
+
+AIR_LIMITS = SetpointLimits(16.0, 30.0, 0.0, 4.0)
+
+
+def _air(
+    controller: RoomController,
+    at: datetime,
+    *,
+    room: float,
+    target: float = 22.0,
+    current_temp: float | None = None,
+    room_rate: float | None = None,
+    current_setpoint: float | None = None,
+    ramp: float | None = 0.1,
+) -> float:
+    """Return the correction for an assist with a 0.5 floor and the given ramp."""
+    correction = controller.correction(
+        room=room,
+        target=target,
+        limits=AIR_LIMITS,
+        current_temp=room if current_temp is None else current_temp,
+        ti_minutes=15.0,
+        room_rate=room_rate,
+        td_minutes=10.0,
+        min_offset=0.5,
+        ramp_per_minute=ramp,
+        current_setpoint=current_setpoint,
+        now=at,
+    )
+    assert correction is not None
+    return correction
+
+
+def test_assist_keeps_running_at_the_floor_above_target() -> None:
+    controller = _controller()
+
+    assert _air(controller, T0, room=22.4, ramp=None) == pytest.approx(0.5)
+
+
+def test_integral_does_not_shrink_at_the_floor() -> None:
+    controller = _controller()
+    controller.restore(0.0)
+    for minute in range(30):
+        _air(controller, T0 + timedelta(minutes=minute), room=22.4, ramp=None)
+
+    assert controller.integral == pytest.approx(0.0)
+
+
+def test_assist_starts_at_the_floor_and_ramps_up() -> None:
+    controller = _controller()
+
+    first = _air(controller, T0, room=21.0, room_rate=-2.0)
+    after_five = first
+    for minute in range(1, 6):
+        after_five = _air(controller, T0 + timedelta(minutes=minute), room=21.0, room_rate=-2.0)
+
+    assert first == pytest.approx(0.5)
+    assert after_five == pytest.approx(1.0, abs=0.21)
+    assert controller.summary["room_pi_ramp_limited"] is True
+
+
+def test_the_integral_does_not_grow_while_the_ramp_holds_back() -> None:
+    controller = _controller()
+    for minute in range(5):
+        _air(controller, T0 + timedelta(minutes=minute), room=21.0)
+
+    assert controller.integral == pytest.approx(0.0)
+
+
+def test_the_ramp_does_not_hold_back_a_lower_setpoint() -> None:
+    controller = _controller()
+    controller.restore(2.0)
+    _air(controller, T0, room=21.5, current_setpoint=24.0)
+
+    assert _air(controller, T0 + timedelta(minutes=1), room=22.3) == pytest.approx(1.7, abs=0.05)
+
+
+def test_a_restored_controller_ramps_on_from_the_device_setpoint() -> None:
+    controller = _controller()
+    controller.restore(2.0)
+
+    assert _air(controller, T0, room=21.5, current_setpoint=23.5) == pytest.approx(2.0)

@@ -131,6 +131,16 @@ ROOM_SNAPSHOT_MAX_AGE_SECONDS = 30 * 60.0
 # of comfort (minimal, off) this long, so a moment out of comfort (a sensor
 # dropping out at start-up, say) does not cost its integral.
 ROOM_CONTROL_RESET_DELAY_SECONDS = 5 * 60.0
+# An assist pump (air) in comfort keeps running at low power instead of
+# switching off and back on: its room control never sends less than its
+# temperature plus this, so the compressor keeps turning slowly.
+ROOM_CONTROL_ASSIST_MIN_OFFSET = 0.5
+# An assist pump in comfort only turns off once the room is this far above
+# target (for the assist timer); at target it keeps running at low power.
+ROOM_CONTROL_ASSIST_OFF_MARGIN = 0.5
+# An assist pump's room control raises the setpoint at most this fast
+# (°C per minute), so the pump starts gently instead of flat out.
+ROOM_CONTROL_ASSIST_RAMP_PER_MINUTE = 0.1
 
 # Setpoint offset configuration
 # Floor = current_temp + lower_offset (lower is typically negative or zero)

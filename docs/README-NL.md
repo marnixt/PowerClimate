@@ -142,7 +142,7 @@ apparaten), **Geavanceerde opties** en **Experimenteel**.
 | **away** | Minimaal; het ruimtedoel zakt naar het minimum setpoint | Uitgezet (met aan/uit-controle), anders minimaal; bij koelen stijgt het ruimtedoel naar het maximum setpoint |
 | **main only** | Zoals bij `none` | Alleen de hoofdwarmtepomp draait, zoals bij `none`; de andere worden uitgezet (met aan/uit-controle) en nooit aangezet, anders ongemoeid gelaten |
 | **supply advice** | Stuurt de aanvoertemperatuur naar het advies van de aanvoeradviessensor door het kamersetpoint binnen de verwarmingsoffsets te verschuiven (zie hieronder); valt zonder advies terug op normale setpoint-logica | Normale assist-logica op basis van de warmtevraag |
-| **comfort** | Met kamerregeling aan: [kamerregeling](#kamerregeling-preset-comfort) in plaats van setpoint volgen; anders zoals bij `none` | Hetzelfde per luchtwarmtepomp met kamerregeling aan (regels voor minimaal ongewijzigd); anders zoals bij `none` |
+| **comfort** | Met kamerregeling aan: [kamerregeling](#kamerregeling-preset-comfort) in plaats van setpoint volgen; anders zoals bij `none` | Hetzelfde per luchtwarmtepomp met kamerregeling aan (blijft bij het doel op laag vermogen draaien in plaats van minimaal); anders zoals bij `none` |
 
 - **Main only** laat PowerClimate met één warmtepomp werken: de waterwarmtepomp, of de eerste luchtwarmtepomp als er geen waterwarmtepomp is. Met een waterwarmtepomp als hoofd koelt main only niet.
 - **Supply advice** verschijnt zodra er onder **Configureren → Experimenteel** een aanvoeradviessensor is ingesteld; zie [Adviesbronnen](#adviesbronnen).
@@ -296,13 +296,21 @@ Alleen voor luchtwarmtepompen:
   vanaf 95% daarvan en blijft bewaard bij een herstart. Zolang de pomp nog
   nooit zo hard is geduwd, begrenst alleen de bovenste offset de integraal.
   Vul **Vermogensgrens kamerregeling** in voor een vaste waarde.
-- De conditie *ETA onder de uit-drempel* zet een pomp met draaiende
-  kamerregeling niet uit: die neemt zelf terug. De andere uit-condities
-  gelden wel.
-- De regels voor minimaal blijven: een assist draait minimaal als de kamer op
-  het doel is of zijn uit-timer loopt, en comfort vervangt alleen de
-  setpoint-modus.
-- Heeft de pomp 5 minuten minimaal gedraaid of uit gestaan, dan begint zijn
+- **Blijft op laag vermogen draaien**: het setpoint blijft minstens 0,5 °C
+  boven de temperatuur die de pomp meet, zodat de compressor bij het doel
+  langzaam doordraait in plaats van stopt. De integraal neemt niet af zolang
+  het setpoint op die ondergrens zit. De pomp blijft in comfort op het doel
+  en terwijl zijn uit-timer loopt; hij valt niet meer terug naar minimaal.
+- **Start rustig**: het setpoint stijgt hooguit 0,1 °C per minuut (0,5 °C in
+  5 minuten), vanaf de ondergrens. De integraal groeit niet zolang de
+  opbouw het setpoint tegenhoudt. Een regeling die verdergaat met een
+  bewaarde integraal bouwt op vanaf het huidige setpoint van de pomp.
+- **Aan en uit met aan/uit-regeling**: de pomp gaat aan zodra de kamer onder
+  het doel zit en niet opwarmt (zonder stilstandverschil), en gaat pas uit
+  als de kamer 0,5 °C boven het doel zit. *ETA onder de uit-drempel* en
+  *Stilstand op het doel* zetten hem niet uit. De timers en de minimale aan-
+  en uit-tijd gelden nog wel.
+- Heeft de pomp 5 minuten uit gestaan, dan begint zijn
   integraal opnieuw zodra hij weer comfort draait. Een kortere periode
   (bijvoorbeeld een sensor die bij het opstarten even wegvalt) laat de
   integraal staan.

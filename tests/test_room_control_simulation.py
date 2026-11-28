@@ -12,6 +12,8 @@ import pytest
 from custom_components.powerclimate.const import (
     DEFAULT_ROOM_CONTROL_TD_MINUTES_AIR,
     DEFAULT_ROOM_CONTROL_TI_MINUTES_AIR,
+    ROOM_CONTROL_ASSIST_MIN_OFFSET,
+    ROOM_CONTROL_ASSIST_RAMP_PER_MINUTE,
 )
 from tests.room_sim import (
     Room,
@@ -116,3 +118,31 @@ def test_a_short_integral_time_stays_calm_with_the_derivative() -> None:
 
     assert overshoot(trace) < 0.25
     assert swing(trace, 360) < 0.3
+
+
+@pytest.mark.parametrize("name", list(UNITS))
+def test_assist_with_floor_and_ramp_starts_gently_without_overshoot(name: str) -> None:
+    """An assist in comfort: setpoint at least 0.5 above its sensor, rising gently."""
+    gentle = simulate(
+        UNITS[name],
+        minutes=480,
+        start_room=20.0,
+        target=21.5,
+        ti_minutes=15.0,
+        td_minutes=DEFAULT_ROOM_CONTROL_TD_MINUTES_AIR,
+        min_offset=ROOM_CONTROL_ASSIST_MIN_OFFSET,
+        ramp_per_minute=ROOM_CONTROL_ASSIST_RAMP_PER_MINUTE,
+    )
+    plain = simulate(
+        UNITS[name],
+        minutes=480,
+        start_room=20.0,
+        target=21.5,
+        ti_minutes=15.0,
+        td_minutes=DEFAULT_ROOM_CONTROL_TD_MINUTES_AIR,
+    )
+
+    assert minutes_to_reach(gentle) is not None
+    assert overshoot(gentle) < 0.3
+    # The first ten minutes use no more power than without the ramp.
+    assert max(gentle.power_w[:10]) <= max(plain.power_w[:10])

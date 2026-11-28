@@ -1257,20 +1257,20 @@ def test_assist_that_stops_loses_its_integral() -> None:
     assert "climate.air2" not in entity._rooms
 
 
-def test_assist_that_runs_minimal_loses_its_integral() -> None:
-    """Back from minimal, a pump starts its room control afresh."""
+def test_comfort_assist_at_target_keeps_comfort_and_its_integral() -> None:
+    """At target a comfort pump keeps running in comfort (low power), not minimal."""
     entity = _make_comfort_assists()
-    entity._rooms["climate.air1"] = MagicMock()
+    controller = MagicMock()
+    entity._rooms["climate.air1"] = controller
     entity._assist_controller.get_timer_state.return_value = SimpleNamespace(
-        off_timer_seconds=0.0, on_timer_seconds=0.0, active_condition="none"
+        off_timer_seconds=30.0, on_timer_seconds=0.0, active_condition="overshoot"
     )
-
-    entity._out_of_comfort_since["climate.air1"] = datetime.now(UTC) - timedelta(minutes=6)
 
     asyncio.run(entity._process_air_devices(21.6, True, None, entity._payloads, set(), {}))
 
-    assert entity._hp_modes["climate.air1"] == MODE_MINIMAL
-    assert "climate.air1" not in entity._rooms
+    assert entity._hp_modes["climate.air1"] == MODE_COMFORT
+    assert entity._hp_modes["climate.air2"] == MODE_MINIMAL
+    assert entity._rooms.get("climate.air1") is controller
 
 
 def test_comfort_assist_is_not_turned_off_by_eta_low() -> None:

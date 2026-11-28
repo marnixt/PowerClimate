@@ -153,7 +153,8 @@ class AssistPumpController:
             water_at_limit: Whether the water heat pump's room control can
                 push no harder; None without room control.
             room_control: The pump's own room control runs (comfort preset);
-                eta_low then does not count as an off condition.
+                it then starts as soon as the room is below target and only
+                turns off well above it (see AssistConditionChecker).
 
         Returns:
             Updated AssistTimerState.
@@ -190,6 +191,7 @@ class AssistPumpController:
             room_temp, target_temp, room_eta_minutes, water_temp, room_derivative,
             hvac_mode=hvac_mode,
             water_at_limit=water_at_limit,
+            room_control=room_control,
         )
         off_result = self._condition_checker.check_off_conditions(
             room_temp, target_temp, room_eta_minutes, room_derivative,

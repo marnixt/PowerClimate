@@ -142,7 +142,7 @@ options** and **Experimental**.
 | **away** | Minimal mode; the room target drops to the minimum setpoint | Turned off (with on/off control), otherwise minimal; in cool mode the room target rises to the maximum setpoint |
 | **main only** | As in `none` | Only the main heat pump runs, as in `none`; the others are turned off (with on/off control) and never turned on, otherwise left untouched |
 | **supply advice** | Steers the supply temperature towards the advice of the supply advice sensor by moving the room setpoint within the device's heating offsets (see below); without advice it falls back to normal setpoint logic | Normal assist logic based on room demand |
-| **comfort** | With room control on: [room control](#room-control-comfort-preset) instead of setpoint tracking; otherwise as in `none` | Same per air heat pump with room control on (minimal rules unchanged); otherwise as in `none` |
+| **comfort** | With room control on: [room control](#room-control-comfort-preset) instead of setpoint tracking; otherwise as in `none` | Same per air heat pump with room control on (it keeps running at low power near the target instead of minimal); otherwise as in `none` |
 
 - **Main only** runs PowerClimate with one heat pump: the water heat pump, or the first air heat pump when there is none. With a water heat pump as main, main only does not cool.
 - **Supply advice** appears once a supply advice sensor is configured under **Configure → Experimental**; see [Advice sources](#advice-sources).
@@ -286,12 +286,21 @@ Air heat pumps only:
   from 95% of that and is kept across restarts. Until the pump has been pushed
   that hard once, only the upper offset bounds the integral. Set **Room
   control power limit** to use a fixed power instead.
-- The *ETA below the off-threshold* condition does not turn off a pump whose
-  room control runs: the room control eases off itself. The other off
-  conditions still apply.
-- The minimal rules stay: an assist runs minimal when the room is at target or
-  its off timer runs, and comfort only replaces the setpoint mode.
-- When the pump has run minimal or been off for 5 minutes, its integral
+- **Keeps running at low power**: the setpoint stays at least 0.5 °C above
+  the temperature the pump measures, so near the target the compressor turns
+  slowly instead of stopping. The integral does not shrink while the setpoint
+  sits at that floor. The pump stays in comfort at target and while its off
+  timer runs; it no longer drops to minimal.
+- **Starts gently**: the setpoint rises at most 0.1 °C per minute (0.5 °C in
+  5 minutes), starting at the floor. The integral does not grow while the
+  ramp holds the setpoint back. A controller that continues from a saved
+  integral ramps on from the pump's current setpoint.
+- **On and off with on/off control**: the pump turns on as soon as the room
+  is below target and not warming (no stall delta), and turns off only once
+  the room is 0.5 °C above target. *ETA below the off-threshold* and *Stalled
+  at target* do not turn it off. The timers and the minimum on and off times
+  still apply.
+- When the pump has been off for 5 minutes, its integral
   starts afresh once it runs comfort again. A shorter spell (a sensor dropping
   out at start-up, say) keeps the integral.
 

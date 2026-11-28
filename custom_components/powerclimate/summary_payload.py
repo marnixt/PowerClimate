@@ -89,6 +89,7 @@ def build_room_pi_summary(
     power_limited: bool = False,
     power_ceiling_w: float | None = None,
     at_limit: bool = False,
+    ramp_limited: bool = False,
 ) -> dict[str, Any]:
     """Build diagnostics for one heat pump's room control.
 
@@ -108,6 +109,8 @@ def build_room_pi_summary(
             (air heat pump; the integral does not grow).
         power_ceiling_w: The learned power ceiling (air heat pump).
         at_limit: True when the heat pump cannot push harder.
+        ramp_limited: True when the setpoint rises no faster than the ramp
+            allows (assist pump starting gently).
     """
 
     def rounded(value: float | None) -> float | None:
@@ -129,6 +132,7 @@ def build_room_pi_summary(
         "room_pi_power_limited": power_limited if active else None,
         "room_pi_power_ceiling_w": rounded(power_ceiling_w) if active else None,
         "room_pi_at_limit": at_limit if active else None,
+        "room_pi_ramp_limited": ramp_limited if active else None,
     }
 
 

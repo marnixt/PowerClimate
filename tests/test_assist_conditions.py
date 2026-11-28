@@ -334,18 +334,54 @@ class TestAssistConditionChecker:
 
         assert result.met is False
 
-    def test_overshoot_still_counts_with_room_control(self):
+    def test_overshoot_counts_with_room_control_only_well_above_target(self):
         checker = AssistConditionChecker(MockConfig())
 
-        result = checker.check_off_conditions(
-            room_temp=21.5,
+        at_target = checker.check_off_conditions(
+            room_temp=21.9,
+            target_temp=21.5,
+            room_eta_minutes=None,
+            room_derivative=0.5,
+            room_control=True,
+        )
+        well_above = checker.check_off_conditions(
+            room_temp=22.0,
             target_temp=21.5,
             room_eta_minutes=None,
             room_derivative=0.5,
             room_control=True,
         )
 
-        assert result.name == "overshoot"
+        assert not at_target.met
+        assert well_above.name == "overshoot"
+
+    def test_stalled_at_target_does_not_count_with_room_control(self):
+        checker = AssistConditionChecker(MockConfig())
+
+        result = checker.check_off_conditions(
+            room_temp=21.4,
+            target_temp=21.5,
+            room_eta_minutes=None,
+            room_derivative=0.0,
+            room_control=True,
+        )
+
+        assert not result.met
+
+    def test_room_control_starts_as_soon_as_the_room_is_below_target(self):
+        checker = AssistConditionChecker(MockConfig())
+
+        with_room_control = checker.check_on_conditions(
+            room_temp=21.4, target_temp=21.5, room_eta_minutes=None,
+            water_temp=None, room_derivative=-0.5, room_control=True,
+        )
+        without = checker.check_on_conditions(
+            room_temp=21.4, target_temp=21.5, room_eta_minutes=None,
+            water_temp=None, room_derivative=-0.5,
+        )
+
+        assert with_room_control.name == "stalled_below_target"
+        assert not without.met
 
     # --- Priority Tests ---
 

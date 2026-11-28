@@ -33,6 +33,7 @@ ROOM_PI_ATTRIBUTES = (
     "room_pi_power_limited",
     "room_pi_power_ceiling_w",
     "room_pi_at_limit",
+    "room_pi_ramp_limited",
 )
 
 

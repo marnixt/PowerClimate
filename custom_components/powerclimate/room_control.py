@@ -33,6 +33,13 @@ stayed at its maximum for a short while: a higher setpoint then gives no extra
 heat. The maximum is learned (see power_ceiling), or configured as a fixed
 power limit.
 
+An assist pump (air) can also get a minimum offset and a ramp. The minimum
+offset keeps the setpoint a little above the temperature the pump measures,
+so it runs at low power near the target instead of stopping; the integral
+does not shrink while the setpoint sits at that floor. The ramp lets the
+setpoint rise only gradually, so the pump starts gently instead of flat out;
+the integral does not grow while the ramp holds the setpoint back.
+
 Each heat pump that takes part has its own controller. Pure logic: the caller
 passes the readings and the current time, so the control can be tested
 without Home Assistant.
@@ -79,6 +86,12 @@ class RoomController:
         # offset, supply at the threshold or power at the limit); None while
         # not running.
         self.at_limit: bool | None = None
+        # Ramp: the correction sent last and when; None until the first one.
+        self._ramp_correction: float | None = None
+        self._ramp_time: datetime | None = None
+        # The ramp or the floor held the setpoint in the last update.
+        self._ramp_limited = False
+        self._at_floor = False
         # Diagnostics of the last update; inactive until the controller runs.
         self.summary: dict[str, Any] = build_room_pi_summary()
 
@@ -102,6 +115,10 @@ class RoomController:
         self._held_target = None
         self._power_high_since = None
         self.at_limit = None
+        self._ramp_correction = None
+        self._ramp_time = None
+        self._ramp_limited = False
+        self._at_floor = False
 
     def clear_summary(self) -> None:
         """Mark the controller inactive until it runs again."""
@@ -124,6 +141,9 @@ class RoomController:
         power: float | None = None,
         power_limit_w: float | None = None,
         ceiling: PowerCeiling | None = None,
+        min_offset: float | None = None,
+        ramp_per_minute: float | None = None,
+        current_setpoint: float | None = None,
         now: datetime,
     ) -> float | None:
         """Return the correction (°C) on the device temperature.
@@ -146,6 +166,12 @@ class RoomController:
                 can; None to use the learned ceiling.
             ceiling: The heat pump's learned power ceiling (air heat pump);
                 None for none.
+            min_offset: Lowest correction, above the lower offset (assist
+                pump that keeps running at low power); None for none.
+            ramp_per_minute: Fastest rise of the correction (°C per minute);
+                None for no ramp.
+            current_setpoint: The device's current setpoint; a controller that
+                continues from a saved integral ramps on from there.
             now: Current time.
 
         Returns None (normal setpoint logic) without a room temperature, a
@@ -174,6 +200,12 @@ class RoomController:
                 ROOM_PREDICTION_MAX_SHIFT,
             )
         expected_error = error - shift
+        # The lowest correction sent: the floor of an assist that keeps
+        # running, else the lower offset.
+        low = config.output_min
+        if min_offset is not None:
+            low = min(max(low, min_offset), config.output_max)
+        restored = self._pi.initialized and self._ramp_correction is None
         if not self._pi.initialized:
             # Start without an integral: the setpoint starts at the device
             # temperature plus the room error. Starting from the device's
@@ -190,13 +222,32 @@ class RoomController:
             expected_error,
             now,
             config,
-            allow_increase=not (supply_hot or power_limited),
-            allow_decrease=not assist_running,
+            allow_increase=not (supply_hot or power_limited or self._ramp_limited),
+            allow_decrease=not (assist_running or self._at_floor),
         )
-        pushed = result.output >= config.output_max - FLOAT_COMPARISON_EPSILON
+        correction = low if overshoot else max(result.output, low)
+        self._at_floor = result.output <= low + FLOAT_COMPARISON_EPSILON
+        ramp_limited = False
+        if ramp_per_minute is not None:
+            if self._ramp_correction is None or self._ramp_time is None:
+                # Start at the floor; a controller that continues from a
+                # saved integral starts where the device's setpoint is.
+                cap = low
+                if restored and current_setpoint is not None:
+                    cap = clamp_value(current_setpoint - current_temp, low, config.output_max)
+            else:
+                minutes = max(0.0, (now - self._ramp_time).total_seconds() / 60.0)
+                cap = self._ramp_correction + ramp_per_minute * minutes
+            if correction > cap + FLOAT_COMPARISON_EPSILON:
+                correction = cap
+                ramp_limited = True
+        self._ramp_limited = ramp_limited
+        pushed = (
+            not ramp_limited
+            and result.output >= config.output_max - FLOAT_COMPARISON_EPSILON
+        )
         if ceiling is not None:
             ceiling.observe(power, pushed, now)
-        correction = config.output_min if overshoot else result.output
 
         # Keep the setpoint unless it moves by at least the deadband, so the
         # heat pump does not get a new setpoint for every bit of noise.
@@ -206,11 +257,22 @@ class RoomController:
             not overshoot
             and held is not None
             and abs(target_setpoint - held) < WATER_SETPOINT_DEADBAND - FLOAT_COMPARISON_EPSILON
-            and config.output_min <= held - current_temp <= config.output_max
+            and low <= held - current_temp <= config.output_max
+            and (not ramp_limited or held - current_temp <= correction)
         ):
             correction = held - current_temp
         else:
             self._held_target = target_setpoint
+        if ramp_per_minute is not None and (
+            self._ramp_correction is None
+            or not ramp_limited
+            or abs(correction - self._ramp_correction) > FLOAT_COMPARISON_EPSILON
+        ):
+            # While the ramp holds the setpoint back and the deadband keeps
+            # it, the ramp keeps counting from the last change, so the
+            # allowance adds up past the deadband.
+            self._ramp_correction = correction
+            self._ramp_time = now
 
         self.at_limit = supply_hot or power_limited or pushed
         self.summary = build_room_pi_summary(
@@ -223,6 +285,7 @@ class RoomController:
             power_limited=power_limited,
             power_ceiling_w=ceiling.learned_w if ceiling is not None else None,
             at_limit=self.at_limit,
+            ramp_limited=ramp_limited,
         )
         return correction
 

@@ -100,14 +100,17 @@ def assist_mode(
     The supply advice is for the water heat pump; assists keep following
     room demand in that preset. An automatic pump (with on/off control) whose
     off timer runs stays minimal until it turns off. In the comfort preset a
-    pump that takes part (room_control) runs comfort instead of setpoint.
+    pump that takes part (room_control) runs comfort instead of setpoint,
+    also at target and while its off timer runs: its room control turns it
+    down to low power itself, so it does not jump between minimal and a full
+    push around the target.
     """
     if preset == PRESET_BOOST:
         return MODE_BOOST
-    if (automatic and off_timer_seconds > 0) or at_target:
-        return MODE_MINIMAL
     if preset == PRESET_COMFORT and room_control:
         return MODE_COMFORT
+    if (automatic and off_timer_seconds > 0) or at_target:
+        return MODE_MINIMAL
     return MODE_SETPOINT
 
 

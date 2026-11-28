@@ -78,8 +78,10 @@ def test_assist_mode_comfort() -> None:
     """Comfort replaces setpoint; the minimal rules stay."""
     assert staging.assist_mode("comfort", False, 0.0, False, room_control=True) == MODE_COMFORT
     assert staging.assist_mode("comfort", False, 0.0, False) == MODE_SETPOINT
-    assert staging.assist_mode("comfort", True, 0.0, False, room_control=True) == MODE_MINIMAL
-    assert staging.assist_mode("comfort", False, 30.0, True, room_control=True) == MODE_MINIMAL
+    # At target and while the off timer runs, room control keeps it in comfort.
+    assert staging.assist_mode("comfort", True, 0.0, False, room_control=True) == MODE_COMFORT
+    assert staging.assist_mode("comfort", False, 30.0, True, room_control=True) == MODE_COMFORT
+    assert staging.assist_mode("comfort", True, 0.0, False) == MODE_MINIMAL
     assert staging.assist_mode("none", False, 0.0, False, room_control=True) == MODE_SETPOINT
 
 
