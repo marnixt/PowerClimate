@@ -78,7 +78,7 @@
               "room_control_td_minutes": "Vooruitkijktijd kamerregeling"
             },
             "data_description": {
-              "lower_setpoint_offset_heating": "Doel in minimaal-verwarmen-modus = huidige temperatuur + onderste offset (meestal negatief).",
+              "lower_setpoint_offset_heating": "Doel in minimaal-verwarmen-modus = huidige temperatuur + onderste offset (-6 tot +3).",
               "upper_setpoint_offset_heating": "Maximum in setpoint-verwarmen-modus = huidige temperatuur + bovenste offset.",
               "allow_on_off_control": "Als dit aan staat, zet PowerClimate deze warmtepomp automatisch aan of uit wanneer het systeem dat nodig heeft.",
               "room_control": "In de Comfort-preset krijgt deze warmtepomp de kamerafwijking die PowerClimate meet, ten opzichte van de temperatuur die hij zelf meet, en stijgt het setpoint zolang een tekort aanhoudt, binnen de verwarmingsoffsets. Het integrerende deel stijgt niet verder zodra de aanvoer de watertemperatuurdrempel bereikt en daalt niet zolang een assist-pomp verwarmt; een stilstaande kamer schakelt een assist-pomp pas in als deze warmtepomp niet harder kan. De Comfort-preset verschijnt zodra een warmtepomp dit aan heeft.",
@@ -105,7 +105,7 @@
               "upper_setpoint_offset_heating": "Bovenste setpoint-offset — verwarmen (°C)"
             },
             "data_description": {
-              "lower_setpoint_offset_heating": "Doel in minimaal-verwarmen-modus = huidige temperatuur + onderste offset (meestal negatief).",
+              "lower_setpoint_offset_heating": "Doel in minimaal-verwarmen-modus = huidige temperatuur + onderste offset (-6 tot +3).",
               "upper_setpoint_offset_heating": "Maximum in setpoint-verwarmen-modus = huidige temperatuur + bovenste offset."
             }
           },
@@ -244,7 +244,7 @@
               "room_control_td_minutes": "Vooruitkijktijd kamerregeling"
             },
             "data_description": {
-              "lower_setpoint_offset_heating": "Doel in minimaal-verwarmen-modus = huidige temperatuur + onderste offset (meestal negatief).",
+              "lower_setpoint_offset_heating": "Doel in minimaal-verwarmen-modus = huidige temperatuur + onderste offset (-6 tot +3).",
               "upper_setpoint_offset_heating": "Maximum in setpoint-verwarmen-modus = huidige temperatuur + bovenste offset.",
               "allow_on_off_control": "Als dit aan staat, zet PowerClimate deze warmtepomp automatisch aan of uit wanneer het systeem dat nodig heeft.",
               "room_control": "In de Comfort-preset krijgt deze warmtepomp de kamerafwijking die PowerClimate meet, ten opzichte van de temperatuur die hij zelf meet, en stijgt het setpoint zolang een tekort aanhoudt, binnen de verwarmingsoffsets. Het integrerende deel stijgt niet verder zodra de aanvoer de watertemperatuurdrempel bereikt en daalt niet zolang een assist-pomp verwarmt; een stilstaande kamer schakelt een assist-pomp pas in als deze warmtepomp niet harder kan. De Comfort-preset verschijnt zodra een warmtepomp dit aan heeft.",
@@ -271,7 +271,7 @@
               "upper_setpoint_offset_heating": "Bovenste setpoint-offset — verwarmen (°C)"
             },
             "data_description": {
-              "lower_setpoint_offset_heating": "Doel in minimaal-verwarmen-modus = huidige temperatuur + onderste offset (meestal negatief).",
+              "lower_setpoint_offset_heating": "Doel in minimaal-verwarmen-modus = huidige temperatuur + onderste offset (-6 tot +3).",
               "upper_setpoint_offset_heating": "Maximum in setpoint-verwarmen-modus = huidige temperatuur + bovenste offset."
             }
           },

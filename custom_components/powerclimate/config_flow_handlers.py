@@ -86,13 +86,13 @@ def text_selector() -> Any:
 
 
 def lower_offset_selector() -> Any:
-    """Create a selector for lower offset values (-5 to 0)."""
-    return selector({"number": {"min": -10, "max": 0, "step": 0.1}})
+    """Create a selector for lower offset values (-6 to 3)."""
+    return selector({"number": {"min": -6, "max": 3, "step": 0.1}})
 
 
 def upper_offset_selector() -> Any:
-    """Create a selector for upper offset values (0 to 5)."""
-    return selector({"number": {"min": 0, "max": 10, "step": 0.1}})
+    """Create a selector for upper offset values (-3 to 6)."""
+    return selector({"number": {"min": -3, "max": 6, "step": 0.1}})
 
 
 def ti_minutes_selector() -> Any:

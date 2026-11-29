@@ -78,7 +78,7 @@
               "room_control_td_minutes": "Room control derivative time"
             },
             "data_description": {
-              "lower_setpoint_offset_heating": "Minimal-heat mode target = current temp + lower offset (typically negative).",
+              "lower_setpoint_offset_heating": "Minimal-heat mode target = current temp + lower offset (-6 to +3).",
               "upper_setpoint_offset_heating": "Setpoint-heat mode ceiling = current temp + upper offset.",
               "allow_on_off_control": "When enabled, PowerClimate can automatically turn this heat pump on or off based on system needs.",
               "room_control": "In the Comfort preset this heat pump gets the room error PowerClimate measures, relative to the temperature it measures itself, and its setpoint rises while a shortage lasts, within the heating offsets. The integral stops rising once the supply reaches the assist water temperature threshold and does not fall while an assist pump heats; a stalled room only turns an assist pump on once this heat pump cannot push harder. The Comfort preset appears once a heat pump has this on.",
@@ -105,7 +105,7 @@
               "upper_setpoint_offset_heating": "Upper setpoint offset — heating (°C)"
             },
             "data_description": {
-              "lower_setpoint_offset_heating": "Minimal-heat mode target = current temp + lower offset (typically negative).",
+              "lower_setpoint_offset_heating": "Minimal-heat mode target = current temp + lower offset (-6 to +3).",
               "upper_setpoint_offset_heating": "Setpoint-heat mode ceiling = current temp + upper offset."
             }
           },
@@ -244,7 +244,7 @@
               "room_control_td_minutes": "Room control derivative time"
             },
             "data_description": {
-              "lower_setpoint_offset_heating": "Minimal-heat mode target = current temp + lower offset (typically negative).",
+              "lower_setpoint_offset_heating": "Minimal-heat mode target = current temp + lower offset (-6 to +3).",
               "upper_setpoint_offset_heating": "Setpoint-heat mode ceiling = current temp + upper offset.",
               "allow_on_off_control": "When enabled, PowerClimate can automatically turn this heat pump on or off based on system needs.",
               "room_control": "In the Comfort preset this heat pump gets the room error PowerClimate measures, relative to the temperature it measures itself, and its setpoint rises while a shortage lasts, within the heating offsets. The integral stops rising once the supply reaches the assist water temperature threshold and does not fall while an assist pump heats; a stalled room only turns an assist pump on once this heat pump cannot push harder. The Comfort preset appears once a heat pump has this on.",
@@ -271,7 +271,7 @@
               "upper_setpoint_offset_heating": "Upper setpoint offset — heating (°C)"
             },
             "data_description": {
-              "lower_setpoint_offset_heating": "Minimal-heat mode target = current temp + lower offset (typically negative).",
+              "lower_setpoint_offset_heating": "Minimal-heat mode target = current temp + lower offset (-6 to +3).",
               "upper_setpoint_offset_heating": "Setpoint-heat mode ceiling = current temp + upper offset."
             }
           },

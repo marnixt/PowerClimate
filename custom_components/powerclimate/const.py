@@ -143,8 +143,8 @@ ROOM_CONTROL_ASSIST_OFF_MARGIN = 0.5
 ROOM_CONTROL_ASSIST_RAMP_PER_MINUTE = 0.1
 
 # Setpoint offset configuration
-# Floor = current_temp + lower_offset (lower is typically negative or zero)
-# Ceiling = current_temp + upper_offset
+# Floor = current_temp + lower_offset (lower: -6 to 3)
+# Ceiling = current_temp + upper_offset (upper: -3 to 6)
 
 # Heating-specific offset keys
 CONF_LOWER_SETPOINT_OFFSET_HEATING = "lower_setpoint_offset_heating"
@@ -159,7 +159,7 @@ DEFAULT_LOWER_SETPOINT_OFFSET_HP1 = -0.3
 DEFAULT_UPPER_SETPOINT_OFFSET_HP1 = 1.5
 
 # Assist heat pumps (HP2, HP3, etc.) heating defaults
-DEFAULT_LOWER_SETPOINT_OFFSET_ASSIST = -4.0
+DEFAULT_LOWER_SETPOINT_OFFSET_ASSIST = 0.0
 DEFAULT_UPPER_SETPOINT_OFFSET_ASSIST = 4.0
 
 # Assist heat pumps (HP2, HP3, etc.) cooling defaults

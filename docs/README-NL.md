@@ -53,8 +53,8 @@ Kopieer de map `custom_components/powerclimate/` naar `config/custom_components/
    ![Een luchtwarmtepomp instellen.](images/config-air-device.png)
 
 Offsets zijn relatief ten opzichte van de temperatuur die de warmtepomp zelf
-meet. De onderste verwarmingsoffset loopt van −10 tot 0 °C en de bovenste van
-0 tot 10 °C (bij koelen hetzelfde). Stel de onderste verwarmingsoffset zo in
+meet. De onderste verwarmingsoffset loopt van −6 tot +3 °C en de bovenste van
+−3 tot +6 °C (bij koelen hetzelfde). Stel de onderste verwarmingsoffset zo in
 dat de warmtepomp bijna, maar niet helemaal stopt.
 
 ### Rol van een warmtepomp
@@ -381,7 +381,7 @@ Nieuwe apparaten beginnen met deze offsets (gedefinieerd in `const.py`):
 |-----------|-----------|--------------|
 | `DEFAULT_LOWER_SETPOINT_OFFSET_HP1` | -0.3 | Waterwarmtepomp: offset in minimale modus. |
 | `DEFAULT_UPPER_SETPOINT_OFFSET_HP1` | 1.5 | Waterwarmtepomp: bovengrens-offset. |
-| `DEFAULT_LOWER_SETPOINT_OFFSET_ASSIST` | -4.0 | Luchtwarmtepomp, verwarmen: offset in minimale modus (ruimte op temperatuur). |
+| `DEFAULT_LOWER_SETPOINT_OFFSET_ASSIST` | 0.0 | Luchtwarmtepomp, verwarmen: offset in minimale modus (ruimte op temperatuur). |
 | `DEFAULT_UPPER_SETPOINT_OFFSET_ASSIST` | 4.0 | Luchtwarmtepomp, verwarmen: bovengrens bij het volgen van het ruimtedoel. |
 | `DEFAULT_LOWER_SETPOINT_OFFSET_COOLING` | -4.0 | Luchtwarmtepomp, koelen: het sterkst koelen. |
 | `DEFAULT_UPPER_SETPOINT_OFFSET_COOLING` | 0.0 | Luchtwarmtepomp, koelen: het minst koelen (minimaal). |

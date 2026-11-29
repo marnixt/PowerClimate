@@ -53,7 +53,7 @@ Copy the `custom_components/powerclimate/` folder into your Home Assistant `conf
    ![Configuring an air heat pump.](images/config-air-device.png)
 
 Offsets are relative to the temperature the heat pump itself measures. The
-lower heating offset ranges from −10 to 0 °C and the upper from 0 to 10 °C (the
+lower heating offset ranges from −6 to +3 °C and the upper from −3 to +6 °C (the
 same for cooling). Set the lower heating offset so that the heat pump almost,
 but not completely, stops.
 
@@ -368,7 +368,7 @@ New devices start with these offsets (defined in `const.py`):
 |----------|---------|-------------|
 | `DEFAULT_LOWER_SETPOINT_OFFSET_HP1` | -0.3 | Water heat pump: minimal-mode offset. |
 | `DEFAULT_UPPER_SETPOINT_OFFSET_HP1` | 1.5 | Water heat pump: ceiling offset. |
-| `DEFAULT_LOWER_SETPOINT_OFFSET_ASSIST` | -4.0 | Air heat pump, heating: minimal-mode offset (room satisfied). |
+| `DEFAULT_LOWER_SETPOINT_OFFSET_ASSIST` | 0.0 | Air heat pump, heating: minimal-mode offset (room satisfied). |
 | `DEFAULT_UPPER_SETPOINT_OFFSET_ASSIST` | 4.0 | Air heat pump, heating: ceiling offset when chasing the room target. |
 | `DEFAULT_LOWER_SETPOINT_OFFSET_COOLING` | -4.0 | Air heat pump, cooling: most aggressive cooling. |
 | `DEFAULT_UPPER_SETPOINT_OFFSET_COOLING` | 0.0 | Air heat pump, cooling: least cooling (minimal). |
