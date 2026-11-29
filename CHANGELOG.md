@@ -2,11 +2,17 @@
 
 This file consolidates release notes and highlights useful for HACS and users.
 
-## Unreleased
+## 0.9.0 — 2026-11-29
+
+**Summary**
+First stable release since 0.8.0, bringing together the five 0.9.0 alphas: a `comfort` preset with room control per heat pump (look-ahead, learned power ceiling, kept across restarts, an air heat pump that keeps running at low power and starts gently), a role per heat pump (Controlled or Only read), the Supply advice preset with PI supply-temperature control, the Main only preset, staggered assist starts and simpler HPx Mode sensors. The Thermal and Solar presets are removed. Upgrading from 0.8.0 breaks some setups: read the **Changed** and **Removed** sections of the alphas below, in particular 0.9.0-alpha.1 and 0.9.0-alpha.5. There is no migration.
 
 **Changed**
 - **Offset ranges**: the lower setpoint offset now ranges from −6 to +3 °C (was −10 to 0) and the upper from −3 to +6 °C (was 0 to 10), for heating and cooling. Only the form limits the range: a stored offset outside it keeps working until the heat pump's page is saved again.
 - **Default lower heating offset of an air heat pump is 0 °C** (was −4). An air heat pump without its own lower offset now uses 0. The water heat pump keeps −0.3 / +1.5, cooling keeps −4 / 0.
+
+**Compatibility**
+- Target Home Assistant: 2024.11.0+
 
 ## 0.9.0-alpha.5 — 2026-11-28
 
