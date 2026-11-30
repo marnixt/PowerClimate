@@ -33,12 +33,13 @@ stayed at its maximum for a short while: a higher setpoint then gives no extra
 heat. The maximum is learned (see power_ceiling), or configured as a fixed
 power limit.
 
-An assist pump (air) can also get a minimum offset and a ramp. The minimum
-offset keeps the setpoint a little above the temperature the pump measures,
-so it runs at low power near the target instead of stopping; the integral
-does not shrink while the setpoint sits at that floor. The ramp lets the
-setpoint rise only gradually, so the pump starts gently instead of flat out;
-the integral does not grow while the ramp holds the setpoint back.
+A heat pump can also get a minimum offset (the learned anti-cycling offset,
+see anti_cycle) and an assist pump (air) a ramp. The minimum offset keeps the
+setpoint a little above the temperature the pump measures, so it runs at low
+power near the target instead of stopping; the integral does not shrink while
+the setpoint sits at that floor. The ramp lets the setpoint rise only
+gradually, so the pump starts gently instead of flat out; the integral does
+not grow while the ramp holds the setpoint back.
 
 Each heat pump that takes part has its own controller. Pure logic: the caller
 passes the readings and the current time, so the control can be tested
@@ -166,8 +167,8 @@ class RoomController:
                 can; None to use the learned ceiling.
             ceiling: The heat pump's learned power ceiling (air heat pump);
                 None for none.
-            min_offset: Lowest correction, above the lower offset (assist
-                pump that keeps running at low power); None for none.
+            min_offset: Lowest correction, above the lower offset (the
+                learned anti-cycling offset); None for none.
             ramp_per_minute: Fastest rise of the correction (°C per minute);
                 None for no ramp.
             current_setpoint: The device's current setpoint; a controller that
@@ -200,8 +201,8 @@ class RoomController:
                 ROOM_PREDICTION_MAX_SHIFT,
             )
         expected_error = error - shift
-        # The lowest correction sent: the floor of an assist that keeps
-        # running, else the lower offset.
+        # The lowest correction sent: the anti-cycling floor, else the
+        # lower offset.
         low = config.output_min
         if min_offset is not None:
             low = min(max(low, min_offset), config.output_max)

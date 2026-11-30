@@ -5,8 +5,10 @@ from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import pytest
 from homeassistant.components.climate.const import HVACAction, HVACMode
 
+from custom_components.powerclimate.anti_cycle import AntiCycle
 from custom_components.powerclimate.climate import PowerClimateClimate, _changed_setpoint
 from custom_components.powerclimate.const import (
     CONF_ALLOW_ON_OFF_CONTROL,
@@ -29,6 +31,8 @@ def make_entity() -> PowerClimateClimate:
     entity._rooms = {}
     entity._room_snapshots = {}
     entity._power_ceilings = {}
+    entity._anti_cycles = {}
+    entity._anti_cycle_seen = set()
     entity._room_storage = MagicMock()
     entity._restored = True
     entity._out_of_comfort_since = {}
@@ -44,6 +48,7 @@ def fake_config(**overrides) -> SimpleNamespace:
         "device_room_control_td_minutes": lambda _device, _index: 0.0,
         "device_room_control_power_limit_w": lambda _device: None,
         "device_observed": lambda _device: False,
+        "device_anti_cycle": lambda _device: False,
         "observed_entities": set,
         "is_water_device": lambda _device, _index: False,
         "assist_water_temp_threshold": 40.0,
@@ -1476,3 +1481,122 @@ def test_back_in_comfort_counts_no_time_spent_out_of_it() -> None:
 
     controller.restore.assert_called_once()
 
+
+
+def _anti_cycle_entity(
+    *, anti_cycle: bool = True, hvac: HVACMode = HVACMode.HEAT, room: float = 20.0
+) -> PowerClimateClimate:
+    entity = make_entity()
+    entity._attr_hvac_mode = hvac
+    entity._attr_preset_mode = "none"
+    entity._target_temperature = 21.0
+    entity._config = fake_config(
+        min_setpoint=16.0,
+        max_setpoint=30.0,
+        maximum_overshoot=0.5,
+        get_device_lower_offset=lambda _d, _i: 0.0,
+        get_device_upper_offset=lambda _d, _i: 4.0,
+        get_device_lower_offset_cooling=lambda _d, _i: -4.0,
+        get_device_upper_offset_cooling=lambda _d, _i: 0.0,
+        device_anti_cycle=lambda _device: anti_cycle,
+        device_anti_cycle_threshold_w=lambda _device: 100.0,
+        devices=[{CONF_CLIMATE_ENTITY: "climate.air1"}],
+    )
+    entity.coordinator = SimpleNamespace(data={"room_temperature": room})
+    entity._anti_cycles = {"climate.air1": AntiCycle(min_offset=1.5)}
+    return entity
+
+
+def _minimal_target(entity: PowerClimateClimate, offset: float | None) -> float:
+    return entity._calculate_mode_target(
+        MODE_MINIMAL,
+        current_temp=20.0,
+        device={CONF_CLIMATE_ENTITY: "climate.air1"},
+        index=1,
+        anti_cycle_offset=offset,
+    )
+
+
+def test_anti_cycle_offset_lifts_the_minimal_setpoint() -> None:
+    """Minimal would send the device temperature; the learned offset keeps it above."""
+    entity = _anti_cycle_entity()
+
+    assert _minimal_target(entity, None) == 20.0
+    assert entity._anti_cycles["climate.air1"].floor_binding is False
+    assert _minimal_target(entity, 1.5) == 21.5
+    assert entity._anti_cycles["climate.air1"].floor_binding is True
+
+
+def test_floor_does_not_hold_when_the_setpoint_lies_above_it() -> None:
+    entity = _anti_cycle_entity()
+
+    target = entity._calculate_mode_target(
+        MODE_SETPOINT,
+        current_temp=20.0,
+        device={CONF_CLIMATE_ENTITY: "climate.air1"},
+        index=1,
+        anti_cycle_offset=0.5,
+    )
+
+    assert target == 21.0
+    assert entity._anti_cycles["climate.air1"].floor_binding is False
+
+
+def test_anti_cycle_offset_is_ignored_while_cooling() -> None:
+    entity = _anti_cycle_entity(hvac=HVACMode.COOL)
+
+    assert _minimal_target(entity, 1.5) == _minimal_target(entity, None)
+
+
+def test_anti_cycle_offset_returns_the_learned_offset_while_heating() -> None:
+    entity = _anti_cycle_entity()
+    device = {CONF_CLIMATE_ENTITY: "climate.air1"}
+
+    assert entity._anti_cycle_offset(device, 1, 800.0, heating=True) == 1.5
+    assert entity._anti_cycle_seen == {"climate.air1"}
+
+
+@pytest.mark.parametrize(
+    ("anti_cycle", "hvac", "room", "heating"),
+    [
+        (False, HVACMode.HEAT, 20.0, True),  # off for this pump
+        (True, HVACMode.COOL, 20.0, True),  # cooling
+        (True, HVACMode.HEAT, 20.0, False),  # the pump does not heat
+        (True, HVACMode.HEAT, 21.6, True),  # room above target + overshoot
+    ],
+)
+def test_anti_cycle_steps_aside(
+    anti_cycle: bool, hvac: HVACMode, room: float, heating: bool
+) -> None:
+    entity = _anti_cycle_entity(anti_cycle=anti_cycle, hvac=hvac, room=room)
+
+    offset = entity._anti_cycle_offset(
+        {CONF_CLIMATE_ENTITY: "climate.air1"}, 1, 800.0, heating=heating
+    )
+
+    assert offset is None
+    assert entity._anti_cycle_seen == set()
+
+
+def test_untracked_pumps_forget_their_run() -> None:
+    entity = _anti_cycle_entity()
+    tracker = entity._anti_cycles["climate.air1"]
+    tracker.observe(800.0, 100.0, 0.0, 4.0, datetime(2026, 11, 30, tzinfo=UTC))
+    assert tracker.compressor_running is True
+
+    entity._end_anti_cycle_pass()
+
+    assert tracker.compressor_running is None
+    assert tracker.min_offset == 1.5
+
+
+def test_anti_cycle_status_and_storage() -> None:
+    entity = _anti_cycle_entity()
+    entity._target_temperature = 21.0
+    entity._attr_preset_mode = "none"
+
+    status = entity._anti_cycle_status("climate.air1")
+
+    assert status["anti_cycle_enabled"] is True
+    assert status["anti_cycle_min_offset"] == 1.5
+    assert entity._room_state().anti_cycle_offsets == {"climate.air1": 1.5}

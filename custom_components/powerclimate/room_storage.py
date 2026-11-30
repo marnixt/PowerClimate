@@ -12,8 +12,9 @@ another target (a night setback, say) would overshoot the room.
 The proportional part needs no storage: it follows from the room error on
 every update.
 
-The learned power ceiling of each air heat pump is stored too. It belongs to
-the device, not to one warm-up, so it is kept regardless of age.
+The learned power ceiling of each air heat pump and the learned anti-cycling
+offset of each heat pump are stored too. They belong to the device, not to one
+warm-up, so they are kept regardless of age.
 """
 
 from __future__ import annotations
@@ -121,6 +122,11 @@ class RoomStorage:
                 continue
             if value > 0:
                 state.power_ceilings[entity_id] = value
+        for entity_id, offset in (data.get("anti_cycle_offsets") or {}).items():
+            try:
+                state.anti_cycle_offsets[entity_id] = float(offset)
+            except (TypeError, ValueError):
+                continue
         return state
 
     async def async_save(self, state: RoomState) -> None:
@@ -150,14 +156,16 @@ class RoomStorage:
 
 @dataclass
 class RoomState:
-    """Everything stored: integrals and learned power ceilings by entity ID."""
+    """Everything stored by entity ID: integrals, power ceilings, anti-cycling offsets."""
 
     rooms: dict[str, RoomSnapshot] = field(default_factory=dict)
     power_ceilings: dict[str, float] = field(default_factory=dict)
+    anti_cycle_offsets: dict[str, float] = field(default_factory=dict)
 
 
 def _serialize(state: RoomState) -> dict[str, Any]:
     return {
         "rooms": {entity_id: s.to_dict() for entity_id, s in state.rooms.items()},
         "power_ceilings": dict(state.power_ceilings),
+        "anti_cycle_offsets": dict(state.anti_cycle_offsets),
     }

@@ -2,6 +2,17 @@
 
 This file consolidates release notes and highlights useful for HACS and users.
 
+## Unreleased
+
+**Added**
+- **Anti-cycling per heat pump**: a heat pump that is on but stops its compressor at its setpoint and starts it again minutes later now gets a learned minimum setpoint offset. A compressor run shorter than 15 minutes (power at or above a per-pump threshold, default 100 W; two minutes below it is a stop) raises it by 0.5 °C, to at most 2 °C above the lower heating offset and never above the upper offset; every 2 hours of uninterrupted running in which the offset was not needed (PowerClimate's own setpoint lay above the floor) lowers it one step, so a pump held running by the floor keeps it. The setpoint stays at least that far above the heat pump's own temperature, so the compressor keeps turning slowly. Heating only, every preset but Boost; it steps aside while the room is above target plus the maximum overshoot. Off by default: **Anti-cycling** and **Anti-cycling compressor power threshold** in the heat pump's Control behavior section. The learned offset is kept across restarts; the HPx Mode sensor shows it with the compressor state, the last run and the number of short cycles.
+
+**Changed**
+- **Offset fields are input boxes** instead of sliders. The upper heating offset is labelled **Maximum push above own temperature** and explains what it is for (keeping a hybrid heat pump from firing its gas boiler early, limiting overshoot); the lower heating offset mentions that anti-cycling can lift it.
+
+**Removed**
+- **Fixed +0.5 °C floor of an air heat pump in comfort**: the room control of an air heat pump no longer keeps its setpoint at least 0.5 °C above the pump's own temperature. Anti-cycling replaces it: turn it on for a pump whose compressor should keep running near the target; its learned offset is then the room control's floor. Without anti-cycling an air heat pump in comfort may stop its compressor at the target again. The gentle start (0.1 °C per minute) stays and now starts at the lower offset.
+
 ## 0.9.0 — 2026-11-29
 
 **Summary**

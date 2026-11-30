@@ -71,19 +71,23 @@
             "name": "Control behavior",
             "data": {
               "lower_setpoint_offset_heating": "Lower setpoint offset — heating (°C)",
-              "upper_setpoint_offset_heating": "Upper setpoint offset — heating (°C)",
+              "upper_setpoint_offset_heating": "Maximum push above own temperature — heating (°C) (upper offset)",
               "allow_on_off_control": "Allow PowerClimate to turn device on and off",
               "room_control": "Room control (Comfort preset)",
               "room_control_ti_minutes": "Room control integral time",
-              "room_control_td_minutes": "Room control derivative time"
+              "room_control_td_minutes": "Room control derivative time",
+              "anti_cycle": "Anti-cycling",
+              "anti_cycle_power_threshold_w": "Anti-cycling compressor power threshold"
             },
             "data_description": {
-              "lower_setpoint_offset_heating": "Minimal-heat mode target = current temp + lower offset (-6 to +3).",
-              "upper_setpoint_offset_heating": "Setpoint-heat mode ceiling = current temp + upper offset.",
+              "lower_setpoint_offset_heating": "Lowest setpoint = the temperature this heat pump measures + this offset (-6 to +3); the setpoint in minimal mode. With anti-cycling on, the learned offset can lift it.",
+              "upper_setpoint_offset_heating": "Highest setpoint = the temperature this heat pump measures + this offset (-3 to +6), in every preset, Boost included. It limits how hard PowerClimate pushes the heat pump: a large push can make a hybrid heat pump fire its gas boiler early (some, like Quatt, have their own setting for that), and a smaller push overshoots less.",
               "allow_on_off_control": "When enabled, PowerClimate can automatically turn this heat pump on or off based on system needs.",
               "room_control": "In the Comfort preset this heat pump gets the room error PowerClimate measures, relative to the temperature it measures itself, and its setpoint rises while a shortage lasts, within the heating offsets. The integral stops rising once the supply reaches the assist water temperature threshold and does not fall while an assist pump heats; a stalled room only turns an assist pump on once this heat pump cannot push harder. The Comfort preset appears once a heat pump has this on.",
               "room_control_ti_minutes": "Time in which the integral adds the room error once more; shorter pushes harder, longer is calmer (default: 30 minutes).",
-              "room_control_td_minutes": "How far ahead the room control looks: it controls on the room temperature expected this long from now at the current rate, so it slows down while the room still rises towards the target. 0 turns it off (default: 0 minutes)."
+              "room_control_td_minutes": "How far ahead the room control looks: it controls on the room temperature expected this long from now at the current rate, so it slows down while the room still rises towards the target. 0 turns it off (default: 0 minutes).",
+              "anti_cycle": "Keeps the compressor running instead of stopping and starting again. A compressor run shorter than 15 minutes raises this heat pump's minimum setpoint offset by 0.5 °C (at most 2 °C above the lower offset, never above the upper offset); every 2 hours of uninterrupted running in which PowerClimate's setpoint lay above that floor anyway lowers it one step again (time with the setpoint held at the floor does not count). The setpoint then stays at least that far above the temperature the heat pump measures. Heating only, in every preset but Boost; it steps aside while the room is above target plus the maximum overshoot. Needs the power sensor.",
+              "anti_cycle_power_threshold_w": "Power (W) from which the compressor counts as running, as the power sensor reads it: above the standby power, below the lowest power while it runs (default: 100 W). Power below it for 2 minutes counts as a stop."
             }
           }
         }
@@ -102,11 +106,11 @@
             "name": "Heating offsets",
             "data": {
               "lower_setpoint_offset_heating": "Lower setpoint offset — heating (°C)",
-              "upper_setpoint_offset_heating": "Upper setpoint offset — heating (°C)"
+              "upper_setpoint_offset_heating": "Maximum push above own temperature — heating (°C) (upper offset)"
             },
             "data_description": {
-              "lower_setpoint_offset_heating": "Minimal-heat mode target = current temp + lower offset (-6 to +3).",
-              "upper_setpoint_offset_heating": "Setpoint-heat mode ceiling = current temp + upper offset."
+              "lower_setpoint_offset_heating": "Lowest setpoint = the temperature this heat pump measures + this offset (-6 to +3); the setpoint in minimal mode. With anti-cycling on, the learned offset can lift it.",
+              "upper_setpoint_offset_heating": "Highest setpoint = the temperature this heat pump measures + this offset (-3 to +6), in every preset, Boost included. It limits how hard PowerClimate pushes the heat pump: a large push can make a hybrid heat pump fire its gas boiler early (some, like Quatt, have their own setting for that), and a smaller push overshoots less."
             }
           },
           "cooling": {
@@ -127,14 +131,18 @@
               "room_control": "Room control (Comfort preset)",
               "room_control_ti_minutes": "Room control integral time",
               "room_control_power_limit_w": "Room control power limit",
-              "room_control_td_minutes": "Room control derivative time"
+              "room_control_td_minutes": "Room control derivative time",
+              "anti_cycle": "Anti-cycling",
+              "anti_cycle_power_threshold_w": "Anti-cycling compressor power threshold"
             },
             "data_description": {
               "allow_on_off_control": "When enabled, PowerClimate can automatically turn this heat pump on or off based on system needs.",
               "room_control": "In the Comfort preset this heat pump gets the room error PowerClimate measures, relative to the temperature it measures itself, and its setpoint rises while a shortage lasts, within the heating offsets. Heating only. The Comfort preset appears once a heat pump has this on.",
               "room_control_ti_minutes": "Time in which the integral adds the room error once more; shorter pushes harder, longer is calmer (default: 10 minutes). The integral starts afresh each time the pump turns on or comes back from minimal.",
               "room_control_power_limit_w": "Power (W) at which this heat pump delivers all it can, as its power sensor reads it, e.g. just below what it draws flat out. Once the power stays at or above it for 2 minutes, the room control integral stops growing: a higher setpoint gives no extra heat. Leave empty to learn it: the highest power the heat pump keeps while the room control pushes as hard as it may.",
-              "room_control_td_minutes": "How far ahead the room control looks: it controls on the room temperature expected this long from now at the current rate, so it slows down while the room still rises towards the target instead of overshooting. Roughly how long the room takes to respond to this heat pump. 0 turns it off (default: 30 minutes)."
+              "room_control_td_minutes": "How far ahead the room control looks: it controls on the room temperature expected this long from now at the current rate, so it slows down while the room still rises towards the target instead of overshooting. Roughly how long the room takes to respond to this heat pump. 0 turns it off (default: 30 minutes).",
+              "anti_cycle": "Keeps the compressor running instead of stopping and starting again. A compressor run shorter than 15 minutes raises this heat pump's minimum setpoint offset by 0.5 °C (at most 2 °C above the lower offset, never above the upper offset); every 2 hours of uninterrupted running in which PowerClimate's setpoint lay above that floor anyway lowers it one step again (time with the setpoint held at the floor does not count). The setpoint then stays at least that far above the temperature the heat pump measures. Heating only, in every preset but Boost; it steps aside while the room is above target plus the maximum overshoot. Needs the power sensor.",
+              "anti_cycle_power_threshold_w": "Power (W) from which the compressor counts as running, as the power sensor reads it: above the standby power, below the lowest power while it runs (default: 100 W). Power below it for 2 minutes counts as a stop."
             }
           }
         }
@@ -237,19 +245,23 @@
             "name": "Control behavior",
             "data": {
               "lower_setpoint_offset_heating": "Lower setpoint offset — heating (°C)",
-              "upper_setpoint_offset_heating": "Upper setpoint offset — heating (°C)",
+              "upper_setpoint_offset_heating": "Maximum push above own temperature — heating (°C) (upper offset)",
               "allow_on_off_control": "Allow PowerClimate to turn device on and off",
               "room_control": "Room control (Comfort preset)",
               "room_control_ti_minutes": "Room control integral time",
-              "room_control_td_minutes": "Room control derivative time"
+              "room_control_td_minutes": "Room control derivative time",
+              "anti_cycle": "Anti-cycling",
+              "anti_cycle_power_threshold_w": "Anti-cycling compressor power threshold"
             },
             "data_description": {
-              "lower_setpoint_offset_heating": "Minimal-heat mode target = current temp + lower offset (-6 to +3).",
-              "upper_setpoint_offset_heating": "Setpoint-heat mode ceiling = current temp + upper offset.",
+              "lower_setpoint_offset_heating": "Lowest setpoint = the temperature this heat pump measures + this offset (-6 to +3); the setpoint in minimal mode. With anti-cycling on, the learned offset can lift it.",
+              "upper_setpoint_offset_heating": "Highest setpoint = the temperature this heat pump measures + this offset (-3 to +6), in every preset, Boost included. It limits how hard PowerClimate pushes the heat pump: a large push can make a hybrid heat pump fire its gas boiler early (some, like Quatt, have their own setting for that), and a smaller push overshoots less.",
               "allow_on_off_control": "When enabled, PowerClimate can automatically turn this heat pump on or off based on system needs.",
               "room_control": "In the Comfort preset this heat pump gets the room error PowerClimate measures, relative to the temperature it measures itself, and its setpoint rises while a shortage lasts, within the heating offsets. The integral stops rising once the supply reaches the assist water temperature threshold and does not fall while an assist pump heats; a stalled room only turns an assist pump on once this heat pump cannot push harder. The Comfort preset appears once a heat pump has this on.",
               "room_control_ti_minutes": "Time in which the integral adds the room error once more; shorter pushes harder, longer is calmer (default: 30 minutes).",
-              "room_control_td_minutes": "How far ahead the room control looks: it controls on the room temperature expected this long from now at the current rate, so it slows down while the room still rises towards the target. 0 turns it off (default: 0 minutes)."
+              "room_control_td_minutes": "How far ahead the room control looks: it controls on the room temperature expected this long from now at the current rate, so it slows down while the room still rises towards the target. 0 turns it off (default: 0 minutes).",
+              "anti_cycle": "Keeps the compressor running instead of stopping and starting again. A compressor run shorter than 15 minutes raises this heat pump's minimum setpoint offset by 0.5 °C (at most 2 °C above the lower offset, never above the upper offset); every 2 hours of uninterrupted running in which PowerClimate's setpoint lay above that floor anyway lowers it one step again (time with the setpoint held at the floor does not count). The setpoint then stays at least that far above the temperature the heat pump measures. Heating only, in every preset but Boost; it steps aside while the room is above target plus the maximum overshoot. Needs the power sensor.",
+              "anti_cycle_power_threshold_w": "Power (W) from which the compressor counts as running, as the power sensor reads it: above the standby power, below the lowest power while it runs (default: 100 W). Power below it for 2 minutes counts as a stop."
             }
           }
         }
@@ -268,11 +280,11 @@
             "name": "Heating offsets",
             "data": {
               "lower_setpoint_offset_heating": "Lower setpoint offset — heating (°C)",
-              "upper_setpoint_offset_heating": "Upper setpoint offset — heating (°C)"
+              "upper_setpoint_offset_heating": "Maximum push above own temperature — heating (°C) (upper offset)"
             },
             "data_description": {
-              "lower_setpoint_offset_heating": "Minimal-heat mode target = current temp + lower offset (-6 to +3).",
-              "upper_setpoint_offset_heating": "Setpoint-heat mode ceiling = current temp + upper offset."
+              "lower_setpoint_offset_heating": "Lowest setpoint = the temperature this heat pump measures + this offset (-6 to +3); the setpoint in minimal mode. With anti-cycling on, the learned offset can lift it.",
+              "upper_setpoint_offset_heating": "Highest setpoint = the temperature this heat pump measures + this offset (-3 to +6), in every preset, Boost included. It limits how hard PowerClimate pushes the heat pump: a large push can make a hybrid heat pump fire its gas boiler early (some, like Quatt, have their own setting for that), and a smaller push overshoots less."
             }
           },
           "cooling": {
@@ -293,14 +305,18 @@
               "room_control": "Room control (Comfort preset)",
               "room_control_ti_minutes": "Room control integral time",
               "room_control_power_limit_w": "Room control power limit",
-              "room_control_td_minutes": "Room control derivative time"
+              "room_control_td_minutes": "Room control derivative time",
+              "anti_cycle": "Anti-cycling",
+              "anti_cycle_power_threshold_w": "Anti-cycling compressor power threshold"
             },
             "data_description": {
               "allow_on_off_control": "When enabled, PowerClimate can automatically turn this heat pump on or off based on system needs.",
               "room_control": "In the Comfort preset this heat pump gets the room error PowerClimate measures, relative to the temperature it measures itself, and its setpoint rises while a shortage lasts, within the heating offsets. Heating only. The Comfort preset appears once a heat pump has this on.",
               "room_control_ti_minutes": "Time in which the integral adds the room error once more; shorter pushes harder, longer is calmer (default: 10 minutes). The integral starts afresh each time the pump turns on or comes back from minimal.",
               "room_control_power_limit_w": "Power (W) at which this heat pump delivers all it can, as its power sensor reads it, e.g. just below what it draws flat out. Once the power stays at or above it for 2 minutes, the room control integral stops growing: a higher setpoint gives no extra heat. Leave empty to learn it: the highest power the heat pump keeps while the room control pushes as hard as it may.",
-              "room_control_td_minutes": "How far ahead the room control looks: it controls on the room temperature expected this long from now at the current rate, so it slows down while the room still rises towards the target instead of overshooting. Roughly how long the room takes to respond to this heat pump. 0 turns it off (default: 30 minutes)."
+              "room_control_td_minutes": "How far ahead the room control looks: it controls on the room temperature expected this long from now at the current rate, so it slows down while the room still rises towards the target instead of overshooting. Roughly how long the room takes to respond to this heat pump. 0 turns it off (default: 30 minutes).",
+              "anti_cycle": "Keeps the compressor running instead of stopping and starting again. A compressor run shorter than 15 minutes raises this heat pump's minimum setpoint offset by 0.5 °C (at most 2 °C above the lower offset, never above the upper offset); every 2 hours of uninterrupted running in which PowerClimate's setpoint lay above that floor anyway lowers it one step again (time with the setpoint held at the floor does not count). The setpoint then stays at least that far above the temperature the heat pump measures. Heating only, in every preset but Boost; it steps aside while the room is above target plus the maximum overshoot. Needs the power sensor.",
+              "anti_cycle_power_threshold_w": "Power (W) from which the compressor counts as running, as the power sensor reads it: above the standby power, below the lowest power while it runs (default: 100 W). Power below it for 2 minutes counts as a stop."
             }
           }
         }

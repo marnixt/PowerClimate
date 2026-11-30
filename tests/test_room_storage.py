@@ -111,6 +111,7 @@ def test_save_writes_the_state() -> None:
         {
             "rooms": {"climate.air1": _snapshot().to_dict()},
             "power_ceilings": {"climate.air1": 2530.0},
+            "anti_cycle_offsets": {},
         }
     )
 
@@ -161,5 +162,19 @@ def test_periodic_save_writes_the_current_state() -> None:
     _run_scheduled(storage._hass)
 
     store.async_save.assert_awaited_once_with(
-        {"rooms": {"climate.air1": _snapshot().to_dict()}, "power_ceilings": {}}
+        {
+            "rooms": {"climate.air1": _snapshot().to_dict()},
+            "power_ceilings": {},
+            "anti_cycle_offsets": {},
+        }
     )
+
+
+def test_load_reads_anti_cycle_offsets() -> None:
+    storage, _store = _storage(
+        {"anti_cycle_offsets": {"climate.air1": 1.5, "climate.air2": "x"}}
+    )
+
+    loaded = asyncio.run(storage.async_load())
+
+    assert loaded.anti_cycle_offsets == {"climate.air1": 1.5}

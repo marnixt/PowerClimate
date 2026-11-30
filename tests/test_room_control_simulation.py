@@ -12,7 +12,6 @@ import pytest
 from custom_components.powerclimate.const import (
     DEFAULT_ROOM_CONTROL_TD_MINUTES_AIR,
     DEFAULT_ROOM_CONTROL_TI_MINUTES_AIR,
-    ROOM_CONTROL_ASSIST_MIN_OFFSET,
     ROOM_CONTROL_ASSIST_RAMP_PER_MINUTE,
 )
 from tests.room_sim import (
@@ -122,7 +121,7 @@ def test_a_short_integral_time_stays_calm_with_the_derivative() -> None:
 
 @pytest.mark.parametrize("name", list(UNITS))
 def test_assist_with_floor_and_ramp_starts_gently_without_overshoot(name: str) -> None:
-    """An assist in comfort: setpoint at least 0.5 above its sensor, rising gently."""
+    """An assist in comfort with a 0.5 anti-cycling floor, rising gently."""
     gentle = simulate(
         UNITS[name],
         minutes=480,
@@ -130,7 +129,7 @@ def test_assist_with_floor_and_ramp_starts_gently_without_overshoot(name: str) -
         target=21.5,
         ti_minutes=15.0,
         td_minutes=DEFAULT_ROOM_CONTROL_TD_MINUTES_AIR,
-        min_offset=ROOM_CONTROL_ASSIST_MIN_OFFSET,
+        min_offset=0.5,
         ramp_per_minute=ROOM_CONTROL_ASSIST_RAMP_PER_MINUTE,
     )
     plain = simulate(

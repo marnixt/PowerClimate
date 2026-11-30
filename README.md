@@ -17,6 +17,7 @@ Not affiliated with Home Assistant.
 - **Per-device offsets and limits**: separate lower/upper offsets for heating and cooling per device, plus global minimum/maximum setpoints.
 - **Heating and cooling**: air heat pumps that can cool are used in cool mode; the water heat pump is left out of cooling.
 - **Manual or automatic assists**: you decide when assists run, or let PowerClimate switch them on and off with timers and anti-short-cycle protection.
+- **Anti-cycling per heat pump**: optionally, PowerClimate learns how far above its own temperature a heat pump's setpoint must stay so the compressor keeps running instead of stopping and starting again.
 - **Presets**: `none`, `boost`, `away`, `main only` (only the main heat pump), `supply advice` (steer the water heat pump's supply temperature towards an advised value) and `comfort` (heat pumps push harder while the room stays below target).
 - **Thermostat mirroring**: setpoint changes on selected thermostats are copied to PowerClimate.
 - **Diagnostics**: a mode sensor per heat pump, room and water derivatives, total power and a diagnostics download.

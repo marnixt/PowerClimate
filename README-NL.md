@@ -18,6 +18,7 @@ Niet gelieerd aan Home Assistant.
 - **Offsets en grenzen per apparaat**: aparte onder- en bovenoffsets voor verwarmen en koelen per apparaat, plus een globaal minimum en maximum setpoint.
 - **Verwarmen en koelen**: luchtwarmtepompen die kunnen koelen doen mee in de koelmodus; de waterwarmtepomp doet niet mee met koelen.
 - **Assists handmatig of automatisch**: jij bepaalt wanneer assists draaien, of PowerClimate zet ze aan en uit met timers en bescherming tegen pendelen.
+- **Anti-pendel per warmtepomp**: optioneel leert PowerClimate hoe ver het setpoint van een warmtepomp boven zijn eigen temperatuur moet blijven, zodat de compressor blijft draaien in plaats van stoppen en weer starten.
 - **Presets**: `none`, `boost`, `away`, `main only` (alleen de hoofdwarmtepomp) , `supply advice` (stuur de aanvoertemperatuur van de waterwarmtepomp naar een advieswaarde) en `comfort` (warmtepompen duwen harder zolang de kamer onder het doel blijft).
 - **Thermostaat-mirroring**: setpointwijzigingen op gekozen thermostaten worden naar PowerClimate gekopieerd.
 - **Diagnostiek**: een modussensor per warmtepomp, temperatuurverloop van ruimte en water, totaal vermogen en een diagnostiekdownload.

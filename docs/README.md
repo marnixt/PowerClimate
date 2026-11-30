@@ -13,6 +13,7 @@ temperature offsets. Release notes are in the [CHANGELOG](../CHANGELOG.md).
 - **Multi-heat-pump orchestration**: one virtual thermostat drives an optional water-based heat pump and any number of air-based assist heat pumps.
 - **Offsets and limits**: lower/upper offsets per device for heating and cooling, and global minimum/maximum setpoints.
 - **Assists: manual or automatic on/off**: optional timers and anti-short-cycle protection.
+- **Anti-cycling per heat pump**: a learned minimum setpoint offset keeps the compressor running instead of stopping and starting again.
 - **Presets**: `none`, `boost`, `away`, `main only` and `supply advice`.
 - **Follow target from thermostat**: setpoint changes on selected thermostats (their schedule, app or buttons) become PowerClimate's target; one way only, and their HVAC on/off state is ignored.
 - **Role per heat pump**: *Controlled* (PowerClimate sends setpoints and modes) or *Only read* (PowerClimate sends nothing and only uses its readings).
@@ -55,7 +56,12 @@ Copy the `custom_components/powerclimate/` folder into your Home Assistant `conf
 Offsets are relative to the temperature the heat pump itself measures. The
 lower heating offset ranges from −6 to +3 °C and the upper from −3 to +6 °C (the
 same for cooling). Set the lower heating offset so that the heat pump almost,
-but not completely, stops.
+but not completely, stops; with [anti-cycling](#anti-cycling-compressor) on,
+PowerClimate lifts it where needed. The upper heating offset (**Maximum push
+above own temperature**) limits how hard PowerClimate pushes a heat pump, in
+every preset: on a hybrid heat pump a large push can make it fire its gas
+boiler early (some, like Quatt, have their own setting for that), and a smaller
+push overshoots less.
 
 ### Role of a heat pump
 
@@ -286,11 +292,12 @@ Air heat pumps only:
   from 95% of that and is kept across restarts. Until the pump has been pushed
   that hard once, only the upper offset bounds the integral. Set **Room
   control power limit** to use a fixed power instead.
-- **Keeps running at low power**: the setpoint stays at least 0.5 °C above
-  the temperature the pump measures, so near the target the compressor turns
-  slowly instead of stopping. The integral does not shrink while the setpoint
-  sits at that floor. The pump stays in comfort at target and while its off
-  timer runs; it no longer drops to minimal.
+- **Stays in comfort**: the pump stays in comfort at target and while its
+  off timer runs; it no longer drops to minimal. To keep its compressor from
+  stopping and starting near the target, turn on
+  [anti-cycling](#anti-cycling-compressor): its learned offset becomes the
+  floor of the room control, and the integral does not shrink while the
+  setpoint sits at that floor.
 - **Starts gently**: the setpoint rises at most 0.1 °C per minute (0.5 °C in
   5 minutes), starting at the floor. The integral does not grow while the
   ramp holds the setpoint back. A controller that continues from a saved
@@ -299,9 +306,9 @@ Air heat pumps only:
   is below target and not warming (no stall delta), and turns off only once
   the room is 0.5 °C above target. *ETA below the off-threshold* and *Stalled
   at target* do not turn it off. The timers and the minimum on and off times
-  still apply. Without on/off control nothing turns the pump off: with the
-  floor it keeps heating gently even when the room is warm, so turn on/off
-  control on for a pump in comfort.
+  still apply. Without on/off control nothing turns the pump off; with an
+  anti-cycling floor it keeps heating gently even when the room is warm, so
+  turn on/off control on for a pump in comfort.
 - When the pump has been off for 5 minutes, its integral
   starts afresh once it runs comfort again. A shorter spell (a sensor dropping
   out at start-up, say) keeps the integral.
@@ -323,6 +330,40 @@ has an **HPx Room Correction** sensor with the correction (setpoint minus
 device temperature), and the error, the P, D and I parts, whether the power is
 at its maximum, the learned maximum and whether the heat pump is at its limit
 as attributes, so you can graph the controller.
+
+### Anti-cycling (compressor)
+
+A heat pump that is on but reaches its setpoint stops its compressor and
+starts it again minutes later: it cycles. PowerClimate can only steer it
+through its setpoint, so with **Anti-cycling** on it learns a minimum offset
+per heat pump and keeps the setpoint at least that far above the temperature
+the heat pump measures, so the compressor keeps turning slowly instead.
+
+- The compressor counts as running while the power sensor reads at least the
+  **Anti-cycling compressor power threshold** (default 100 W: above standby,
+  below the lowest power while running). Two minutes below it is a stop.
+- A run shorter than 15 minutes raises the minimum offset by 0.5 °C, to at
+  most 2 °C above the lower heating offset and never above the upper offset.
+- Every 2 hours of uninterrupted running in which the offset was not needed
+  (PowerClimate's own setpoint lay above the floor anyway) lowers it one step
+  again. Time with the setpoint held at the floor does not count: the pump only
+  ran that long thanks to the floor, and lowering it would bring the short
+  cycle back. The learned offset is kept across restarts.
+- Heating only, in every preset but Boost. It steps aside (and learns
+  nothing) while the room is above target plus the maximum overshoot, while
+  the heat pump does not heat, and when PowerClimate turns it off. A run that
+  was already going when tracking began (after a restart) never counts.
+- In the comfort preset the learned offset is also the floor of the room
+  control.
+
+Without on/off control a heat pump with a raised offset keeps heating gently
+also when the room is warm, until the room is above target plus the maximum
+overshoot. The HPx Mode sensor shows `anti_cycle_min_offset`,
+`compressor_running`, `compressor_last_run_minutes`,
+`anti_cycle_short_cycles` and `anti_cycle_floor_holding`.
+
+Turn it on per heat pump in the **Control behavior** section of its page. It
+is off for new heat pumps.
 
 ## Advanced Options
 

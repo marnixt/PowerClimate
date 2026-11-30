@@ -9,6 +9,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from .const import (
+    CONF_ANTI_CYCLE,
+    CONF_ANTI_CYCLE_POWER_THRESHOLD_W,
     CONF_ASSIST_MIN_OFF_MINUTES,
     CONF_ASSIST_MIN_ON_MINUTES,
     CONF_ASSIST_OFF_ETA_THRESHOLD_MINUTES,
@@ -38,6 +40,7 @@ from .const import (
     CONF_UPPER_SETPOINT_OFFSET_COOLING,
     CONF_UPPER_SETPOINT_OFFSET_HEATING,
     CONTROL_MODE_OBSERVE,
+    DEFAULT_ANTI_CYCLE_POWER_THRESHOLD_W,
     DEFAULT_LOWER_SETPOINT_OFFSET_ASSIST,
     DEFAULT_LOWER_SETPOINT_OFFSET_COOLING,
     DEFAULT_LOWER_SETPOINT_OFFSET_HP1,
@@ -278,6 +281,15 @@ class ConfigAccessor:
         """Get the power at which a heat pump's room integral stops growing; None: no limit."""
         value = safe_float(device.get(CONF_ROOM_CONTROL_POWER_LIMIT_W))
         return value if value is not None and value > 0 else None
+
+    def device_anti_cycle(self, device: dict[str, Any]) -> bool:
+        """Check if anti-cycling runs for a heat pump; never for one it only reads."""
+        return bool(device.get(CONF_ANTI_CYCLE, False)) and not self.device_observed(device)
+
+    def device_anti_cycle_threshold_w(self, device: dict[str, Any]) -> float:
+        """Get the power from which a heat pump's compressor counts as running."""
+        value = safe_float(device.get(CONF_ANTI_CYCLE_POWER_THRESHOLD_W))
+        return value if value is not None and value > 0 else DEFAULT_ANTI_CYCLE_POWER_THRESHOLD_W
 
     @property
     def comfort_available(self) -> bool:

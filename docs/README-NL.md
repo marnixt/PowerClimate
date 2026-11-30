@@ -13,6 +13,7 @@ per apparaat. De release notes staan in de [CHANGELOG](../CHANGELOG.md).
 - **Meerdere warmtepompen samen**: één virtuele thermostaat stuurt een optionele waterwarmtepomp en een willekeurig aantal luchtwarmtepompen (assists).
 - **Offsets en grenzen**: onder- en bovenoffsets per apparaat voor verwarmen en koelen, en een globaal minimum en maximum setpoint.
 - **Assists handmatig of automatisch aan/uit**: optionele timers en bescherming tegen pendelen.
+- **Anti-pendel per warmtepomp**: een geleerde minimale setpoint-offset houdt de compressor draaiend in plaats van stoppen en weer starten.
 - **Presets**: `none`, `boost`, `away`, `main only` en `supply advice`.
 - **Doel volgen van thermostaat**: setpointwijzigingen op gekozen thermostaten (schema, app of knoppen) worden het doel van PowerClimate; alleen in die richting, en hun HVAC aan/uit wordt genegeerd.
 - **Rol per warmtepomp**: *Gestuurd* (PowerClimate stuurt setpoints en standen) of *Alleen meten* (PowerClimate stuurt niets en gebruikt alleen de metingen).
@@ -55,7 +56,13 @@ Kopieer de map `custom_components/powerclimate/` naar `config/custom_components/
 Offsets zijn relatief ten opzichte van de temperatuur die de warmtepomp zelf
 meet. De onderste verwarmingsoffset loopt van −6 tot +3 °C en de bovenste van
 −3 tot +6 °C (bij koelen hetzelfde). Stel de onderste verwarmingsoffset zo in
-dat de warmtepomp bijna, maar niet helemaal stopt.
+dat de warmtepomp bijna, maar niet helemaal stopt; met
+[anti-pendel](#anti-pendel-compressor) aan tilt PowerClimate hem op waar nodig.
+De bovenste verwarmingsoffset (**Maximale duw boven eigen temperatuur**)
+begrenst hoe hard PowerClimate een warmtepomp duwt, in elke preset: een grote
+duw kan een hybride warmtepomp te vroeg gas laten bijstoken (sommige, zoals
+Quatt, hebben daar een eigen instelling voor), en een kleinere duw schiet
+minder door.
 
 ### Rol van een warmtepomp
 
@@ -296,11 +303,12 @@ Alleen voor luchtwarmtepompen:
   vanaf 95% daarvan en blijft bewaard bij een herstart. Zolang de pomp nog
   nooit zo hard is geduwd, begrenst alleen de bovenste offset de integraal.
   Vul **Vermogensgrens kamerregeling** in voor een vaste waarde.
-- **Blijft op laag vermogen draaien**: het setpoint blijft minstens 0,5 °C
-  boven de temperatuur die de pomp meet, zodat de compressor bij het doel
-  langzaam doordraait in plaats van stopt. De integraal neemt niet af zolang
-  het setpoint op die ondergrens zit. De pomp blijft in comfort op het doel
-  en terwijl zijn uit-timer loopt; hij valt niet meer terug naar minimaal.
+- **Blijft in comfort**: de pomp blijft in comfort op het doel en terwijl
+  zijn uit-timer loopt; hij valt niet meer terug naar minimaal. Zet
+  [anti-pendel](#anti-pendel-compressor) aan om te voorkomen dat zijn
+  compressor bij het doel stopt en weer start: de geleerde offset wordt dan
+  de ondergrens van de kamerregeling, en de integraal neemt niet af zolang het
+  setpoint op die ondergrens zit.
 - **Start rustig**: het setpoint stijgt hooguit 0,1 °C per minuut (0,5 °C in
   5 minuten), vanaf de ondergrens. De integraal groeit niet zolang de
   opbouw het setpoint tegenhoudt. Een regeling die verdergaat met een
@@ -309,9 +317,9 @@ Alleen voor luchtwarmtepompen:
   het doel zit en niet opwarmt (zonder stilstandverschil), en gaat pas uit
   als de kamer 0,5 °C boven het doel zit. *ETA onder de uit-drempel* en
   *Stilstand op het doel* zetten hem niet uit. De timers en de minimale aan-
-  en uit-tijd gelden nog wel. Zonder aan/uit-regeling zet niets de pomp uit:
-  door de ondergrens blijft hij dan zachtjes stoken, ook als de kamer warm
-  is. Zet aan/uit-regeling dus aan voor een pomp in comfort.
+  en uit-tijd gelden nog wel. Zonder aan/uit-regeling zet niets de pomp uit;
+  met een anti-pendel-ondergrens blijft hij dan zachtjes stoken, ook als de
+  kamer warm is. Zet aan/uit-regeling dus aan voor een pomp in comfort.
 - Heeft de pomp 5 minuten uit gestaan, dan begint zijn
   integraal opnieuw zodra hij weer comfort draait. Een kortere periode
   (bijvoorbeeld een sensor die bij het opstarten even wegvalt) laat de
@@ -336,6 +344,41 @@ sensor **HPx kamercorrectie** met de correctie (setpoint min
 apparaattemperatuur), en de afwijking, het P-, D- en I-deel, of het vermogen
 op zijn maximum zit, het geleerde maximum en of de warmtepomp aan zijn grens
 zit als attributen, zodat je de regelaar in een grafiek kunt volgen.
+
+### Anti-pendel (compressor)
+
+Een warmtepomp die aan staat maar zijn setpoint bereikt, zet zijn compressor
+stil en start hem minuten later weer: hij pendelt. PowerClimate kan hem alleen
+via het setpoint sturen, dus met **Anti-pendel** aan leert het per warmtepomp
+een minimale offset en houdt het setpoint minstens zoveel boven de temperatuur
+die de warmtepomp zelf meet, zodat de compressor in plaats daarvan langzaam
+blijft draaien.
+
+- De compressor telt als draaiend zolang de vermogenssensor minstens de
+  **Anti-pendel: vermogensdrempel compressor** meet (standaard 100 W: boven
+  standby, onder het laagste vermogen tijdens draaien). Twee minuten eronder
+  is een stop.
+- Een run korter dan 15 minuten verhoogt de minimale offset met 0,5 °C, tot
+  hooguit 2 °C boven de onderste verwarmingsoffset en nooit boven de bovenste.
+- Elke 2 uur onafgebroken draaien waarin de offset niet nodig was (het eigen
+  setpoint van PowerClimate lag toch al boven de bodem) verlaagt hem weer een
+  stap. Tijd waarin de bodem het setpoint vasthoudt telt niet: de pomp draaide
+  alleen zo lang dankzij de bodem, en verlagen zou de korte cyclus terugbrengen. De geleerde offset blijft bewaard na een herstart.
+- Alleen bij verwarmen, in elke preset behalve Boost. Hij staat opzij (en
+  leert niets) zolang de kamer boven doel plus maximale overshoot is, zolang
+  de warmtepomp niet verwarmt en wanneer PowerClimate hem uitzet. Een run die
+  al liep toen het volgen begon (na een herstart) telt nooit.
+- In de preset comfort is de geleerde offset ook de ondergrens van de
+  kamerregeling.
+
+Zonder aan/uit-controle blijft een warmtepomp met een verhoogde offset ook
+zacht verwarmen als de kamer warm is, tot de kamer boven doel plus maximale
+overshoot komt. De sensor HPx Mode toont `anti_cycle_min_offset`,
+`compressor_running`, `compressor_last_run_minutes`,
+`anti_cycle_short_cycles` en `anti_cycle_floor_holding`.
+
+Zet het per warmtepomp aan in de sectie **Regelgedrag** van de pagina van de
+warmtepomp. Bij nieuwe warmtepompen staat het uit.
 
 ## Geavanceerde opties
 

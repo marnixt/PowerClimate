@@ -147,6 +147,7 @@ def build_hp_status(
     hp_modes: Mapping[str, str],
     assist_status: Callable[[str], dict[str, Any]],
     room_status: Callable[[str], dict[str, Any] | None] = lambda _entity_id: None,
+    anti_cycle_status: Callable[[str], dict[str, Any]] = lambda _entity_id: {},
 ) -> list[dict[str, Any]]:
     """Build the per-heat-pump status list.
 
@@ -161,6 +162,7 @@ def build_hp_status(
         assist_status: Returns assist timer info for an air heat pump.
         room_status: Returns a heat pump's room control diagnostics, or
             None without a controller.
+        anti_cycle_status: Returns a heat pump's anti-cycling status.
     """
     status: list[dict[str, Any]] = []
 
@@ -201,6 +203,7 @@ def build_hp_status(
             ),
             "energy": safe_float(payload.get("energy")),
             "room_control": room_status(entity_id) or build_room_pi_summary(),
+            **anti_cycle_status(entity_id),
         }
 
         if not is_water:

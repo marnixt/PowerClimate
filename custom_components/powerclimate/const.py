@@ -131,16 +131,30 @@ ROOM_SNAPSHOT_MAX_AGE_SECONDS = 30 * 60.0
 # of comfort (minimal, off) this long, so a moment out of comfort (a sensor
 # dropping out at start-up, say) does not cost its integral.
 ROOM_CONTROL_RESET_DELAY_SECONDS = 5 * 60.0
-# An assist pump (air) in comfort keeps running at low power instead of
-# switching off and back on: its room control never sends less than its
-# temperature plus this, so the compressor keeps turning slowly.
-ROOM_CONTROL_ASSIST_MIN_OFFSET = 0.5
 # An assist pump in comfort only turns off once the room is this far above
-# target (for the assist timer); at target it keeps running at low power.
+# target (for the assist timer).
 ROOM_CONTROL_ASSIST_OFF_MARGIN = 0.5
 # An assist pump's room control raises the setpoint at most this fast
 # (°C per minute), so the pump starts gently instead of flat out.
 ROOM_CONTROL_ASSIST_RAMP_PER_MINUTE = 0.1
+
+# Anti-cycling (anti-pendel) per heat pump, see anti_cycle.py: a learned
+# minimum setpoint offset keeps the compressor running instead of stopping
+# and starting again. Heating only, all presets but boost.
+CONF_ANTI_CYCLE = "anti_cycle"
+CONF_ANTI_CYCLE_POWER_THRESHOLD_W = "anti_cycle_power_threshold_w"
+# The compressor counts as running from this power (W).
+DEFAULT_ANTI_CYCLE_POWER_THRESHOLD_W = 100.0
+# Power below the threshold this long counts as a compressor stop.
+ANTI_CYCLE_STOP_HOLD_SECONDS = 120.0
+# A run shorter than this that ends in a stop is a short cycle.
+ANTI_CYCLE_MIN_RUN_SECONDS = 15 * 60.0
+# Each short cycle raises the minimum offset this much (°C)...
+ANTI_CYCLE_STEP = 0.5
+# ...to at most this far above the lower offset (and never above the upper).
+ANTI_CYCLE_MAX_RAISE = 2.0
+# Each stretch of uninterrupted running this long lowers it one step again.
+ANTI_CYCLE_DECAY_SECONDS = 2 * 3600.0
 
 # Setpoint offset configuration
 # Floor = current_temp + lower_offset (lower: -6 to 3)
