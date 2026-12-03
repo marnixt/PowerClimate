@@ -2,11 +2,13 @@
 
 This file consolidates release notes and highlights useful for HACS and users.
 
-## Unreleased
+## 0.10.0-alpha.1 — 2026-12-03
+
+**Summary**
+First alpha of 0.10.0: anti-cycling per heat pump with a learned minimum setpoint offset (replacing the fixed +0.5 °C comfort floor of an air heat pump), an optional device temperature sensor per heat pump (for example the return air an air conditioner controls on), and Only read chosen with a checkbox per heat pump. Read **Removed**: an air heat pump in comfort only keeps its compressor running near the target with anti-cycling on.
 
 **Added**
 - **Anti-cycling per heat pump**: a heat pump that is on but stops its compressor at its setpoint and starts it again minutes later now gets a learned minimum setpoint offset. A compressor run shorter than 15 minutes (power at or above a per-pump threshold, default 100 W; two minutes below it is a stop) raises it by 0.5 °C, to at most 2 °C above the lower heating offset and never above the upper offset; every 2 hours of uninterrupted running in which the offset was not needed (PowerClimate's own setpoint lay above the floor) lowers it one step, so a pump held running by the floor keeps it. The setpoint stays at least that far above the heat pump's own temperature, so the compressor keeps turning slowly. Heating only, every preset but Boost; it steps aside while the room is above target plus the maximum overshoot. Off by default: **Anti-cycling** and **Anti-cycling compressor power threshold** in the heat pump's Control behavior section. The learned offset is kept across restarts; the HPx Mode sensor shows it with the compressor state, the last run and the number of short cycles.
-
 - **Device temperature sensor per heat pump** (optional): replaces the temperature the heat pump's climate entity reports as the heat pump's own temperature, the base of its offsets, anti-cycling and room control. For a heat pump that controls on a temperature its climate entity does not show, such as the return air of an air conditioner that runs 1–2 °C above the room: a floor relative to the room sensor then still lands below what the unit measures, and its compressor stops. Such a sensor may report whole degrees that flip every few seconds: PowerClimate follows every change and uses the highest reading of the last 5 minutes when heating (the lowest when cooling). Empty means the climate entity's temperature, as before; while the sensor is unavailable that temperature is used too. In the **Sensors** section of the water heat pump and the **Energy monitoring** section of an air heat pump.
 
 **Changed**
