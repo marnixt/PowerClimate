@@ -64,7 +64,11 @@
             "name": "Sensors",
             "data": {
               "energy_sensor_entity_id": "Power sensor",
-              "water_sensor_entity_id": "Water temperature sensor"
+              "water_sensor_entity_id": "Water temperature sensor",
+              "device_temperature_sensor_entity_id": "Device temperature sensor (optional)"
+            },
+            "data_description": {
+              "device_temperature_sensor_entity_id": "Replaces the temperature this heat pump reports itself as its own temperature: the base of its offsets, anti-cycling and room control. Use it when the heat pump controls on a temperature its climate entity does not show, such as the return air of an air conditioner. It may report whole degrees that flip: PowerClimate uses its highest reading of the last 5 minutes when heating (lowest when cooling). Leave empty to use the climate entity's temperature; while the sensor is unavailable, that temperature is used too."
             }
           },
           "control": {
@@ -99,7 +103,11 @@
           "energy": {
             "name": "Energy monitoring",
             "data": {
-              "energy_sensor_entity_id": "Power sensor"
+              "energy_sensor_entity_id": "Power sensor",
+              "device_temperature_sensor_entity_id": "Device temperature sensor (optional)"
+            },
+            "data_description": {
+              "device_temperature_sensor_entity_id": "Replaces the temperature this heat pump reports itself as its own temperature: the base of its offsets, anti-cycling and room control. Use it when the heat pump controls on a temperature its climate entity does not show, such as the return air of an air conditioner. It may report whole degrees that flip: PowerClimate uses its highest reading of the last 5 minutes when heating (lowest when cooling). Leave empty to use the climate entity's temperature; while the sensor is unavailable, that temperature is used too."
             }
           },
           "heating": {
@@ -238,7 +246,11 @@
             "name": "Sensors",
             "data": {
               "energy_sensor_entity_id": "Power sensor",
-              "water_sensor_entity_id": "Water temperature sensor"
+              "water_sensor_entity_id": "Water temperature sensor",
+              "device_temperature_sensor_entity_id": "Device temperature sensor (optional)"
+            },
+            "data_description": {
+              "device_temperature_sensor_entity_id": "Replaces the temperature this heat pump reports itself as its own temperature: the base of its offsets, anti-cycling and room control. Use it when the heat pump controls on a temperature its climate entity does not show, such as the return air of an air conditioner. It may report whole degrees that flip: PowerClimate uses its highest reading of the last 5 minutes when heating (lowest when cooling). Leave empty to use the climate entity's temperature; while the sensor is unavailable, that temperature is used too."
             }
           },
           "control": {
@@ -273,7 +285,11 @@
           "energy": {
             "name": "Energy monitoring",
             "data": {
-              "energy_sensor_entity_id": "Power sensor"
+              "energy_sensor_entity_id": "Power sensor",
+              "device_temperature_sensor_entity_id": "Device temperature sensor (optional)"
+            },
+            "data_description": {
+              "device_temperature_sensor_entity_id": "Replaces the temperature this heat pump reports itself as its own temperature: the base of its offsets, anti-cycling and room control. Use it when the heat pump controls on a temperature its climate entity does not show, such as the return air of an air conditioner. It may report whole degrees that flip: PowerClimate uses its highest reading of the last 5 minutes when heating (lowest when cooling). Leave empty to use the climate entity's temperature; while the sensor is unavailable, that temperature is used too."
             }
           },
           "heating": {

@@ -50,9 +50,11 @@ Kopieer `custom_components/powerclimate/` naar `config/custom_components/` van j
 
    ![Water- en luchtwarmtepompen kiezen.](docs/images/config-select-devices.png)
 
-5. Stel elke warmtepomp op een eigen pagina in: vermogenssensor, watertemperatuursensor (waterwarmtepomp), offsets voor verwarmen en koelen, en of PowerClimate hem aan en uit mag zetten.
+5. Stel elke warmtepomp op een eigen pagina in: vermogenssensor, watertemperatuursensor (waterwarmtepomp), een optionele eigen temperatuursensor, offsets voor verwarmen en koelen, en of PowerClimate hem aan en uit mag zetten.
 
    ![Een luchtwarmtepomp instellen.](docs/images/config-air-device.png)
+
+De **eigen temperatuursensor** is optioneel. Laat je hem leeg, dan gebruikt PowerClimate de temperatuur die de climate-entiteit van de warmtepomp meldt. Vul je hem in, dan vervangt die sensor die temperatuur als eigen temperatuur van de warmtepomp: de basis voor zijn offsets, anti-pendel en kamerregeling. Gebruik dit als de warmtepomp regelt op een temperatuur die zijn climate-entiteit niet laat zien, bijvoorbeeld de retourlucht van een airco die 1–2 °C boven de kamer ligt. Zo'n sensor meldt soms hele graden die elke paar seconden heen en weer springen: PowerClimate volgt elke wijziging en gebruikt bij verwarmen de hoogste waarde van de laatste 5 minuten (bij koelen de laagste), zodat het setpoint boven de pieken blijft waarop de unit zou stoppen. Zolang de sensor niet beschikbaar is, wordt de temperatuur van de climate-entiteit gebruikt.
 
 Stel de onderste verwarmingsoffset zo in dat de warmtepomp bijna, maar niet helemaal stopt: met −3 °C is het setpoint minstens 17 °C als de warmtepomp zelf 20 °C meet.
 

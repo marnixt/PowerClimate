@@ -23,6 +23,7 @@ from .const import (
     CONF_DEVICE_ID,
     CONF_DEVICE_NAME,
     CONF_DEVICE_ROLE,
+    CONF_DEVICE_TEMPERATURE_SENSOR,
     CONF_DEVICES,
     CONF_ENERGY_SENSOR,
     CONF_ENTRY_NAME,
@@ -127,6 +128,21 @@ def room_control_power_limit_input(user_input: dict[str, Any]) -> float | None:
     """Return the submitted power limit; empty or 0 means no limit."""
     value = safe_float(user_input.get(CONF_ROOM_CONTROL_POWER_LIMIT_W))
     return value if value is not None and value > 0 else None
+
+
+def device_temperature_field(defaults: dict[str, Any]) -> dict[Any, Any]:
+    """Return the optional device temperature sensor field (clearable)."""
+    return build_fields(
+        defaults,
+        ((CONF_DEVICE_TEMPERATURE_SENSOR, entity_selector("sensor")),),
+        clearable=True,
+    )
+
+
+def device_temperature_input(user_input: dict[str, Any]) -> str | None:
+    """Return the submitted device temperature sensor; empty means none."""
+    value = str(user_input.get(CONF_DEVICE_TEMPERATURE_SENSOR) or "").strip()
+    return value or None
 
 
 def anti_cycle_threshold_selector() -> Any:
@@ -569,6 +585,7 @@ def process_observed_input(
 WATER_DEVICE_DEFAULTS: dict[str, Any] = {
     CONF_ENERGY_SENSOR: None,
     CONF_WATER_SENSOR: None,
+    CONF_DEVICE_TEMPERATURE_SENSOR: None,
     CONF_LOWER_SETPOINT_OFFSET_HEATING: DEFAULT_LOWER_SETPOINT_OFFSET_HP1,
     CONF_UPPER_SETPOINT_OFFSET_HEATING: DEFAULT_UPPER_SETPOINT_OFFSET_HP1,
     CONF_ALLOW_ON_OFF_CONTROL: False,
@@ -581,6 +598,7 @@ WATER_DEVICE_DEFAULTS: dict[str, Any] = {
 
 AIR_DEVICE_DEFAULTS: dict[str, Any] = {
     CONF_ENERGY_SENSOR: None,
+    CONF_DEVICE_TEMPERATURE_SENSOR: None,
     CONF_LOWER_SETPOINT_OFFSET_HEATING: DEFAULT_LOWER_SETPOINT_OFFSET_ASSIST,
     CONF_UPPER_SETPOINT_OFFSET_HEATING: DEFAULT_UPPER_SETPOINT_OFFSET_ASSIST,
     CONF_LOWER_SETPOINT_OFFSET_COOLING: DEFAULT_LOWER_SETPOINT_OFFSET_COOLING,
@@ -627,14 +645,17 @@ def build_water_device_schema(
     A heat pump PowerClimate only reads gets its sensors only: offsets, on/off
     control and room control would do nothing.
     """
-    sensor_fields = build_fields(
-        defaults,
-        (
-            (CONF_ENERGY_SENSOR, entity_selector("sensor")),
-            (CONF_WATER_SENSOR, entity_selector("sensor")),
+    sensor_fields = {
+        **build_fields(
+            defaults,
+            (
+                (CONF_ENERGY_SENSOR, entity_selector("sensor")),
+                (CONF_WATER_SENSOR, entity_selector("sensor")),
+            ),
+            required=True,
         ),
-        required=True,
-    )
+        **device_temperature_field(defaults),
+    }
     if observed:
         return sectioned_schema((("sensors", sensor_fields, False),))
     control_fields = build_fields(
@@ -684,6 +705,7 @@ def process_water_device_input(
             CONF_CLIMATE_ENTITY: climate_entity,
             CONF_ENERGY_SENSOR: energy_sensor,
             CONF_WATER_SENSOR: water_sensor,
+            CONF_DEVICE_TEMPERATURE_SENSOR: device_temperature_input(user_input),
             CONF_CONTROL_MODE: CONTROL_MODE_OBSERVE,
         }, {}
 
@@ -708,6 +730,7 @@ def process_water_device_input(
         CONF_CLIMATE_ENTITY: climate_entity,
         CONF_ENERGY_SENSOR: energy_sensor,
         CONF_WATER_SENSOR: water_sensor,
+        CONF_DEVICE_TEMPERATURE_SENSOR: device_temperature_input(user_input),
         CONF_CONTROL_MODE: CONTROL_MODE_CONTROLLED,
         CONF_ALLOW_ON_OFF_CONTROL: bool(
             user_input.get(CONF_ALLOW_ON_OFF_CONTROL, False)
@@ -743,11 +766,14 @@ def build_air_device_schema(
 
     A heat pump PowerClimate only reads gets its power sensor only.
     """
-    energy_fields = build_fields(
-        defaults,
-        ((CONF_ENERGY_SENSOR, entity_selector("sensor")),),
-        required=True,
-    )
+    energy_fields = {
+        **build_fields(
+            defaults,
+            ((CONF_ENERGY_SENSOR, entity_selector("sensor")),),
+            required=True,
+        ),
+        **device_temperature_field(defaults),
+    }
     if observed:
         return sectioned_schema((("energy", energy_fields, False),))
     heating_fields = build_fields(
@@ -813,6 +839,7 @@ def process_air_device_input(
             CONF_DEVICE_ROLE: DEVICE_ROLE_AIR,
             CONF_CLIMATE_ENTITY: climate_entity,
             CONF_ENERGY_SENSOR: energy_sensor,
+            CONF_DEVICE_TEMPERATURE_SENSOR: device_temperature_input(user_input),
             CONF_CONTROL_MODE: CONTROL_MODE_OBSERVE,
         }, {}
 
@@ -843,6 +870,7 @@ def process_air_device_input(
         CONF_DEVICE_ROLE: DEVICE_ROLE_AIR,
         CONF_CLIMATE_ENTITY: climate_entity,
         CONF_ENERGY_SENSOR: energy_sensor,
+        CONF_DEVICE_TEMPERATURE_SENSOR: device_temperature_input(user_input),
         CONF_CONTROL_MODE: CONTROL_MODE_CONTROLLED,
         CONF_ALLOW_ON_OFF_CONTROL: bool(
             user_input.get(CONF_ALLOW_ON_OFF_CONTROL, False)

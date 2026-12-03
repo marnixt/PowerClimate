@@ -29,6 +29,7 @@ def _make_coordinator() -> OSDataUpdateCoordinator:
     coord.hass = MagicMock()
     coord._room_temp_history = []
     coord._device_temp_history = {}
+    coord._device_temp_windows = {}
     coord._water_temp_history = {}
     return coord
 
@@ -242,3 +243,68 @@ def test_water_filter_without_water_sensor() -> None:
     assert data["water_temperature_filtered"] is None
     assert data["water_spike"] is False
     coord._water_filter.update.assert_not_called()
+
+
+def _device_temp_run(device: dict, readings: dict) -> dict:
+    """Run one coordinator update for a single climate device and return its payload."""
+    import asyncio
+
+    coord = _make_coordinator()
+    coord._water_filter = MagicMock()
+    coord.entry = SimpleNamespace(data={"devices": [device]}, options={})
+    states = {
+        "climate.ac": SimpleNamespace(
+            state="heat", attributes={"current_temperature": 21.6, "temperature": 23.0}
+        ),
+        **{
+            entity_id: SimpleNamespace(state=value, attributes={})
+            for entity_id, value in readings.items()
+        },
+    }
+    coord.hass.states.get.side_effect = states.get
+    return asyncio.run(coord._async_update_data())["devices"][0]
+
+
+def test_device_temperature_sensor_overrides_climate_temperature() -> None:
+    device = {
+        "climate_entity_id": "climate.ac",
+        "device_temperature_sensor_entity_id": "sensor.return_air",
+    }
+    payload = _device_temp_run(device, {"sensor.return_air": "23.0"})
+    assert payload["current_temperature"] == 23.0
+
+
+def test_device_temperature_falls_back_while_sensor_unavailable() -> None:
+    device = {
+        "climate_entity_id": "climate.ac",
+        "device_temperature_sensor_entity_id": "sensor.return_air",
+    }
+    payload = _device_temp_run(device, {"sensor.return_air": "unavailable"})
+    assert payload["current_temperature"] == 21.6
+
+
+def test_device_temperature_without_sensor_uses_climate_temperature() -> None:
+    payload = _device_temp_run({"climate_entity_id": "climate.ac"}, {})
+    assert payload["current_temperature"] == 21.6
+
+
+def test_device_temperature_keeps_the_peak_between_polls() -> None:
+    """A flip to 24 seen by the state listener still counts at the next poll."""
+    coord = _make_coordinator()
+    event = SimpleNamespace(
+        data={"entity_id": "sensor.return_air", "new_state": SimpleNamespace(state="24.0")}
+    )
+    coord._handle_device_temperature(event)
+    coord.hass.states.get.return_value = SimpleNamespace(state="23.0", attributes={})
+
+    assert coord._device_temperature("sensor.return_air", cooling=False) == 24.0
+    assert coord._device_temperature("sensor.return_air", cooling=True) == 23.0
+
+
+def test_device_temperature_listener_ignores_unavailable() -> None:
+    coord = _make_coordinator()
+    event = SimpleNamespace(
+        data={"entity_id": "sensor.return_air", "new_state": SimpleNamespace(state="unavailable")}
+    )
+    coord._handle_device_temperature(event)
+    assert coord._device_temp_windows == {}

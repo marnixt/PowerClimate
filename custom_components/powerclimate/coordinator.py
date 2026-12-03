@@ -2,10 +2,12 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
 from .const import (
+    CONF_DEVICE_TEMPERATURE_SENSOR,
     CONF_DEVICES,
     CONF_ENERGY_SENSOR,
     CONF_ROOM_SENSOR_VALUES,
@@ -16,10 +18,12 @@ from .const import (
     DERIVATIVE_MIN_SPAN_SECONDS,
     DERIVATIVE_WATER_WINDOW_SECONDS,
     DERIVATIVE_WINDOW_SECONDS,
+    DEVICE_TEMPERATURE_WINDOW_SECONDS,
     SUPPLY_FILTER_TAU_SECONDS,
     SUPPLY_SPIKE_KELVIN,
     SUPPLY_SPIKE_MAX_SECONDS,
 )
+from .device_temperature import DeviceTemperatureWindow
 from .helpers import merged_entry_data
 from .supply_filter import SupplyFilter
 from .utils import power_to_watts, safe_float
@@ -66,6 +70,9 @@ class OSDataUpdateCoordinator(DataUpdateCoordinator):
             str,
             list[tuple[datetime, float]],
         ] = {}
+        # Readings of each heat pump's own temperature sensor, see
+        # device_temperature.py.
+        self._device_temp_windows: dict[str, DeviceTemperatureWindow] = {}
         self._water_filter = SupplyFilter(
             SUPPLY_FILTER_TAU_SECONDS, SUPPLY_SPIKE_KELVIN, SUPPLY_SPIKE_MAX_SECONDS
         )
@@ -137,9 +144,16 @@ class OSDataUpdateCoordinator(DataUpdateCoordinator):
                 device_payload["hvac_modes"] = list(
                     climate_state.attributes.get("hvac_modes") or []
                 )
-                device_payload[
-                    "current_temperature"
-                ] = climate_state.attributes.get("current_temperature")
+                # A configured device temperature sensor replaces the climate
+                # entity's own temperature; while it is unavailable the
+                # climate entity's temperature is used.
+                device_temp = self._device_temperature(
+                    device.get(CONF_DEVICE_TEMPERATURE_SENSOR),
+                    cooling=climate_state.state == "cool",
+                )
+                if device_temp is None:
+                    device_temp = climate_state.attributes.get("current_temperature")
+                device_payload["current_temperature"] = device_temp
                 device_payload[
                     "target_temperature"
                 ] = climate_state.attributes.get("temperature")
@@ -187,6 +201,62 @@ class OSDataUpdateCoordinator(DataUpdateCoordinator):
         data["water_spike"] = water_reading.spike if water_reading else False
 
         return data
+
+    def async_track_device_temperatures(self) -> None:
+        """Record every change of the heat pumps' own temperature sensors.
+
+        Such a sensor can flip every few seconds, faster than the poll: each
+        change goes into its window so the peak is not missed. The listeners
+        end with the config entry (a changed setup reloads it).
+        """
+        sensors = {
+            device.get(CONF_DEVICE_TEMPERATURE_SENSOR)
+            for device in merged_entry_data(self.entry).get(CONF_DEVICES, [])
+        } - {None, ""}
+        if sensors:
+            self.entry.async_on_unload(
+                async_track_state_change_event(
+                    self.hass, list(sensors), self._handle_device_temperature
+                )
+            )
+
+    @callback
+    def _handle_device_temperature(self, event: Event) -> None:
+        """Add a device temperature sensor's new reading to its window."""
+        entity_id = event.data.get("entity_id")
+        new_state = event.data.get("new_state")
+        if not entity_id or new_state is None:
+            return
+        if new_state.state in ("unknown", "unavailable"):
+            return
+        self._device_temp_window(entity_id).add(
+            datetime.now(UTC), safe_float(new_state.state)
+        )
+
+    def _device_temp_window(self, entity_id: str) -> DeviceTemperatureWindow:
+        """Return a device temperature sensor's window, creating it when needed."""
+        window = self._device_temp_windows.get(entity_id)
+        if window is None:
+            window = DeviceTemperatureWindow(DEVICE_TEMPERATURE_WINDOW_SECONDS)
+            self._device_temp_windows[entity_id] = window
+        return window
+
+    def _device_temperature(self, entity_id: str | None, cooling: bool) -> float | None:
+        """Return a heat pump's own temperature from its sensor, or None.
+
+        The peak of the sensor's recent readings: the highest when heating,
+        the lowest when cooling. None while the sensor is unavailable, so the
+        climate entity's temperature is used instead.
+        """
+        if not entity_id:
+            return None
+        current = self._read_float(entity_id)
+        if current is None:
+            return None
+        window = self._device_temp_window(entity_id)
+        now = datetime.now(UTC)
+        window.add(now, current)
+        return window.value(now, cooling=cooling)
 
     def _read_float(self, entity_id: str | None) -> float | None:
         """Read a numeric state from an entity.

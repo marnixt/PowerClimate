@@ -38,6 +38,13 @@ CONF_MIRROR_CLIMATE_ENTITIES = "mirror_climate_entity_ids"
 CONF_CLIMATE_ENTITY = "climate_entity_id"
 CONF_ENERGY_SENSOR = "energy_sensor_entity_id"
 CONF_WATER_SENSOR = "water_sensor_entity_id"
+# Optional sensor that replaces the climate entity's current_temperature as the
+# heat pump's own temperature (e.g. the return air an air conditioner controls on).
+CONF_DEVICE_TEMPERATURE_SENSOR = "device_temperature_sensor_entity_id"
+# Such a sensor often flips between whole degrees: PowerClimate uses its highest
+# reading of this window when heating (lowest when cooling), see
+# device_temperature.py.
+DEVICE_TEMPERATURE_WINDOW_SECONDS = 5 * 60.0
 CONF_DEVICE_ID = "id"
 CONF_DEVICE_NAME = "name"
 CONF_DEVICE_ROLE = "device_role"

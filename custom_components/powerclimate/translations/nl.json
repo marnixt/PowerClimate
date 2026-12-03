@@ -64,7 +64,11 @@
             "name": "Sensoren",
             "data": {
               "energy_sensor_entity_id": "Vermogenssensor",
-              "water_sensor_entity_id": "Watertemperatuursensor"
+              "water_sensor_entity_id": "Watertemperatuursensor",
+              "device_temperature_sensor_entity_id": "Eigen temperatuursensor (optioneel)"
+            },
+            "data_description": {
+              "device_temperature_sensor_entity_id": "Vervangt de temperatuur die deze warmtepomp zelf meldt als zijn eigen temperatuur: de basis voor zijn offsets, anti-pendel en kamerregeling. Gebruik dit als de warmtepomp regelt op een temperatuur die zijn climate-entiteit niet laat zien, zoals de retourlucht van een airco. Hij mag hele graden melden die heen en weer springen: PowerClimate gebruikt bij verwarmen de hoogste waarde van de laatste 5 minuten (bij koelen de laagste). Laat leeg om de temperatuur van de climate-entiteit te gebruiken; zolang de sensor niet beschikbaar is, wordt die ook gebruikt."
             }
           },
           "control": {
@@ -99,7 +103,11 @@
           "energy": {
             "name": "Energiemeting",
             "data": {
-              "energy_sensor_entity_id": "Vermogenssensor"
+              "energy_sensor_entity_id": "Vermogenssensor",
+              "device_temperature_sensor_entity_id": "Eigen temperatuursensor (optioneel)"
+            },
+            "data_description": {
+              "device_temperature_sensor_entity_id": "Vervangt de temperatuur die deze warmtepomp zelf meldt als zijn eigen temperatuur: de basis voor zijn offsets, anti-pendel en kamerregeling. Gebruik dit als de warmtepomp regelt op een temperatuur die zijn climate-entiteit niet laat zien, zoals de retourlucht van een airco. Hij mag hele graden melden die heen en weer springen: PowerClimate gebruikt bij verwarmen de hoogste waarde van de laatste 5 minuten (bij koelen de laagste). Laat leeg om de temperatuur van de climate-entiteit te gebruiken; zolang de sensor niet beschikbaar is, wordt die ook gebruikt."
             }
           },
           "heating": {
@@ -238,7 +246,11 @@
             "name": "Sensoren",
             "data": {
               "energy_sensor_entity_id": "Vermogenssensor",
-              "water_sensor_entity_id": "Watertemperatuursensor"
+              "water_sensor_entity_id": "Watertemperatuursensor",
+              "device_temperature_sensor_entity_id": "Eigen temperatuursensor (optioneel)"
+            },
+            "data_description": {
+              "device_temperature_sensor_entity_id": "Vervangt de temperatuur die deze warmtepomp zelf meldt als zijn eigen temperatuur: de basis voor zijn offsets, anti-pendel en kamerregeling. Gebruik dit als de warmtepomp regelt op een temperatuur die zijn climate-entiteit niet laat zien, zoals de retourlucht van een airco. Hij mag hele graden melden die heen en weer springen: PowerClimate gebruikt bij verwarmen de hoogste waarde van de laatste 5 minuten (bij koelen de laagste). Laat leeg om de temperatuur van de climate-entiteit te gebruiken; zolang de sensor niet beschikbaar is, wordt die ook gebruikt."
             }
           },
           "control": {
@@ -273,7 +285,11 @@
           "energy": {
             "name": "Energiemeting",
             "data": {
-              "energy_sensor_entity_id": "Vermogenssensor"
+              "energy_sensor_entity_id": "Vermogenssensor",
+              "device_temperature_sensor_entity_id": "Eigen temperatuursensor (optioneel)"
+            },
+            "data_description": {
+              "device_temperature_sensor_entity_id": "Vervangt de temperatuur die deze warmtepomp zelf meldt als zijn eigen temperatuur: de basis voor zijn offsets, anti-pendel en kamerregeling. Gebruik dit als de warmtepomp regelt op een temperatuur die zijn climate-entiteit niet laat zien, zoals de retourlucht van een airco. Hij mag hele graden melden die heen en weer springen: PowerClimate gebruikt bij verwarmen de hoogste waarde van de laatste 5 minuten (bij koelen de laagste). Laat leeg om de temperatuur van de climate-entiteit te gebruiken; zolang de sensor niet beschikbaar is, wordt die ook gebruikt."
             }
           },
           "heating": {

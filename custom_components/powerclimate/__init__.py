@@ -53,6 +53,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hass.data.setdefault(DOMAIN, {})
 
     coordinator = OSDataUpdateCoordinator(hass, entry, LOGGER)
+    coordinator.async_track_device_temperatures()
 
     await coordinator.async_config_entry_first_refresh()
 

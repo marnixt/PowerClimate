@@ -49,9 +49,11 @@ Copy `custom_components/powerclimate/` into your Home Assistant `config/custom_c
 
    ![Selecting the water and air heat pumps.](docs/images/config-select-devices.png)
 
-5. Configure each heat pump on its own page: power sensor, water temperature sensor (water heat pump), heating and cooling offsets, whether PowerClimate may turn it on and off, and whether it takes part in room control (the `comfort` preset).
+5. Configure each heat pump on its own page: power sensor, water temperature sensor (water heat pump), an optional device temperature sensor, heating and cooling offsets, whether PowerClimate may turn it on and off, and whether it takes part in room control (the `comfort` preset).
 
    ![Configuring an air heat pump.](docs/images/config-air-device.png)
+
+The **device temperature sensor** is optional. Left empty, PowerClimate uses the temperature the heat pump's climate entity reports. Filled in, that sensor replaces it as the heat pump's own temperature: the base of its offsets, anti-cycling and room control. Use it when the heat pump controls on a temperature its climate entity does not show, for example the return air of an air conditioner that runs 1–2 °C above the room. Such a sensor may report whole degrees that flip every few seconds: PowerClimate follows every change and uses the highest reading of the last 5 minutes when heating (the lowest when cooling), so the setpoint clears the peaks at which the unit would stop. While the sensor is unavailable the climate entity's temperature is used.
 
 Set the lower heating offset so that the heat pump almost, but not completely, stops: with −3 °C the setpoint is at least 17 °C while the heat pump itself measures 20 °C.
 

@@ -38,6 +38,7 @@ from custom_components.powerclimate.config_flow_handlers import (
 from custom_components.powerclimate.const import (
     CONF_ALLOW_ON_OFF_CONTROL,
     CONF_CLIMATE_ENTITY,
+    CONF_DEVICE_TEMPERATURE_SENSOR,
     CONF_ENERGY_SENSOR,
     CONF_ENTRY_NAME,
     CONF_LOWER_SETPOINT_OFFSET_COOLING,
@@ -499,6 +500,34 @@ class TestWaterDeviceOptions:
         cleared = schema({**sections, "control": {}})
         device, _ = process_air_device_input(flatten_section_data(cleared), "climate.hp2", set())
         assert device[CONF_ROOM_CONTROL_POWER_LIMIT_W] is None
+
+    def test_air_device_temperature_sensor_is_stored_and_can_be_cleared(self):
+        stored = {
+            CONF_ENERGY_SENSOR: "sensor.hp2_power",
+            CONF_DEVICE_TEMPERATURE_SENSOR: "sensor.return_air",
+        }
+        schema = build_air_device_schema(air_device_defaults(stored, None))
+        rest = {"heating": {}, "cooling": {}, "control": {}}
+
+        kept = schema({**rest, "energy": dict(stored)})
+        device, _ = process_air_device_input(flatten_section_data(kept), "climate.hp2", set())
+        assert device[CONF_DEVICE_TEMPERATURE_SENSOR] == "sensor.return_air"
+
+        # An emptied field is left out of the submitted data: no sensor.
+        cleared = schema({**rest, "energy": {CONF_ENERGY_SENSOR: "sensor.hp2_power"}})
+        device, _ = process_air_device_input(flatten_section_data(cleared), "climate.hp2", set())
+        assert device[CONF_DEVICE_TEMPERATURE_SENSOR] is None
+
+    def test_water_device_temperature_sensor_is_optional(self):
+        sensors = {CONF_ENERGY_SENSOR: "sensor.hp1_power", CONF_WATER_SENSOR: "sensor.hp1_water"}
+        device, errors = process_water_device_input(dict(sensors), "climate.hp1", set())
+        assert errors == {}
+        assert device[CONF_DEVICE_TEMPERATURE_SENSOR] is None
+
+        device, _ = process_water_device_input(
+            {**sensors, CONF_DEVICE_TEMPERATURE_SENSOR: "sensor.hp1_room"}, "climate.hp1", set()
+        )
+        assert device[CONF_DEVICE_TEMPERATURE_SENSOR] == "sensor.hp1_room"
 
     def test_device_defaults_fall_back_for_unset_values(self):
         """A stored None falls back to the role default; stored values are kept."""
