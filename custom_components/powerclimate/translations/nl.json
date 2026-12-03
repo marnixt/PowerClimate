@@ -44,16 +44,17 @@
             "data_description": {
               "air_climate_entity_ids": "Kies een of meer lucht-luchtwarmtepompen. Deze springen bij als assist-apparaat."
             }
-          },
-          "observed": {
-            "name": "👁️ Alleen meten",
-            "data": {
-              "observed_climate_entity_ids": "Warmtepompen die PowerClimate alleen leest (optioneel)"
-            },
-            "data_description": {
-              "observed_climate_entity_ids": "Kies van de warmtepompen hierboven welke PowerClimate niets stuurt, in geen enkele preset. Hij gebruikt alleen hun metingen (aanvoertemperatuur, vermogen, of ze draaien). Hun pagina vraagt dan alleen de sensoren. Kies een thermostaat waarvan mensen het schema gebruiken, zoals een waarvan je het doel volgt."
-            }
           }
+        }
+      },
+      "device_roles": {
+        "title": "Rol per warmtepomp",
+        "description": "Vink de warmtepompen aan die PowerClimate alleen uitleest. Die krijgen niets van PowerClimate, in geen enkele preset; hij gebruikt alleen hun metingen (aanvoertemperatuur, vermogen, of ze draaien) en hun pagina vraagt dan alleen de sensoren. Laat de andere uit: die regelt PowerClimate. Vink een thermostaat aan waarvan mensen het schema gebruiken, zoals een thermostaat waarvan je het doel volgt.",
+        "data": {
+          "observed_climate_entity_ids": "Alleen uitlezen"
+        },
+        "data_description": {
+          "observed_climate_entity_ids": "Elke warmtepomp die niet is aangevinkt, regelt PowerClimate."
         }
       },
       "water_device": {
@@ -165,8 +166,8 @@
       "invalid_offsets": "De onderste offset moet kleiner dan of gelijk aan de bovenste offset zijn.",
       "invalid_setpoint_range": "De minimumtemperatuur moet lager zijn dan de maximumtemperatuur.",
       "invalid_eta_thresholds": "De ETA-drempel voor UIT moet lager zijn dan de ETA-drempel voor AAN.",
-      "target_source_controlled": "Een thermostaat waarvan je het doel volgt, is gekozen als warmtepomp maar staat niet bij Alleen meten. PowerClimate zou dan zijn schema overschrijven. Zet hem bij Alleen meten, of volg hem niet meer.",
-      "only_read_not_selected": "Alleen meten kan alleen warmtepompen bevatten die hierboven gekozen zijn."
+      "target_source_controlled": "Een thermostaat waarvan je het doel volgt is als warmtepomp gekozen maar niet aangevinkt als Alleen uitlezen. PowerClimate zou dan zijn schema overschrijven. Vink hem aan, of volg hem niet meer.",
+      "only_read_not_selected": "Alleen uitlezen kan alleen gekozen warmtepompen bevatten."
     },
     "abort": {
       "already_configured": "Er is al een PowerClimate-integratie met deze naam."
@@ -226,16 +227,17 @@
             "data_description": {
               "air_climate_entity_ids": "Kies een of meer lucht-luchtwarmtepompen. Deze springen bij als assist-apparaat."
             }
-          },
-          "observed": {
-            "name": "👁️ Alleen meten",
-            "data": {
-              "observed_climate_entity_ids": "Warmtepompen die PowerClimate alleen leest (optioneel)"
-            },
-            "data_description": {
-              "observed_climate_entity_ids": "Kies van de warmtepompen hierboven welke PowerClimate niets stuurt, in geen enkele preset. Hij gebruikt alleen hun metingen (aanvoertemperatuur, vermogen, of ze draaien). Hun pagina vraagt dan alleen de sensoren. Kies een thermostaat waarvan mensen het schema gebruiken, zoals een waarvan je het doel volgt."
-            }
           }
+        }
+      },
+      "device_roles": {
+        "title": "Rol per warmtepomp",
+        "description": "Vink de warmtepompen aan die PowerClimate alleen uitleest. Die krijgen niets van PowerClimate, in geen enkele preset; hij gebruikt alleen hun metingen (aanvoertemperatuur, vermogen, of ze draaien) en hun pagina vraagt dan alleen de sensoren. Laat de andere uit: die regelt PowerClimate. Vink een thermostaat aan waarvan mensen het schema gebruiken, zoals een thermostaat waarvan je het doel volgt.",
+        "data": {
+          "observed_climate_entity_ids": "Alleen uitlezen"
+        },
+        "data_description": {
+          "observed_climate_entity_ids": "Elke warmtepomp die niet is aangevinkt, regelt PowerClimate."
         }
       },
       "water_device": {
@@ -408,8 +410,8 @@
       "invalid_offsets": "De onderste offset moet kleiner dan of gelijk aan de bovenste offset zijn.",
       "invalid_setpoint_range": "De minimumtemperatuur moet lager zijn dan de maximumtemperatuur.",
       "invalid_eta_thresholds": "De ETA-drempel voor UIT moet lager zijn dan de ETA-drempel voor AAN.",
-      "target_source_controlled": "Een thermostaat waarvan je het doel volgt, is gekozen als warmtepomp maar staat niet bij Alleen meten. PowerClimate zou dan zijn schema overschrijven. Zet hem bij Alleen meten, of volg hem niet meer.",
-      "only_read_not_selected": "Alleen meten kan alleen warmtepompen bevatten die hierboven gekozen zijn."
+      "target_source_controlled": "Een thermostaat waarvan je het doel volgt is als warmtepomp gekozen maar niet aangevinkt als Alleen uitlezen. PowerClimate zou dan zijn schema overschrijven. Vink hem aan, of volg hem niet meer.",
+      "only_read_not_selected": "Alleen uitlezen kan alleen gekozen warmtepompen bevatten."
     }
   },
   "entity": {

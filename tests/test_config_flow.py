@@ -64,6 +64,14 @@ def _make_config_flow() -> PowerClimateConfigFlow:
     return flow
 
 
+def _select(flow, selection: dict, observed: list[str] | None = None) -> dict:
+    """Select heat pumps and submit the role step; return the next step."""
+    result = asyncio.run(flow.async_step_select_devices(selection))
+    assert result["step_id"] == "device_roles"
+    roles = {FIELD_OBSERVED_CLIMATES: observed} if observed else {}
+    return asyncio.run(flow.async_step_device_roles(roles))
+
+
 def _make_entry() -> SimpleNamespace:
     return SimpleNamespace(
         title="Living",
@@ -100,7 +108,7 @@ def _make_options_flow(entry=None) -> PowerClimateOptionsFlowHandler:
 
 
 class TestConfigFlow:
-    """Initial setup: user -> select_devices -> water_device -> air_device."""
+    """Initial setup: user -> select_devices -> device_roles -> water_device -> air_device."""
 
     def test_full_flow_creates_entry(self):
         flow = _make_config_flow()
@@ -111,13 +119,9 @@ class TestConfigFlow:
         result = asyncio.run(flow.async_step_user(GLOBAL_INPUT))
         assert result["step_id"] == "select_devices"
 
-        result = asyncio.run(
-            flow.async_step_select_devices(
-                {
-                    FIELD_WATER_CLIMATE: "climate.water_hp",
-                    FIELD_AIR_CLIMATES: ["climate.air_hp"],
-                }
-            )
+        result = _select(
+            flow,
+            {FIELD_WATER_CLIMATE: "climate.water_hp", FIELD_AIR_CLIMATES: ["climate.air_hp"]},
         )
         assert result["step_id"] == "water_device"
 
@@ -137,9 +141,7 @@ class TestConfigFlow:
         flow = _make_config_flow()
         asyncio.run(flow.async_step_user(GLOBAL_INPUT))
 
-        result = asyncio.run(
-            flow.async_step_select_devices({FIELD_AIR_CLIMATES: ["climate.air_hp"]})
-        )
+        result = _select(flow, {FIELD_AIR_CLIMATES: ["climate.air_hp"]})
         assert result["step_id"] == "air_device"
 
         result = asyncio.run(flow.async_step_air_device(AIR_INPUT))
@@ -171,13 +173,9 @@ class TestOptionsFlow:
         result = asyncio.run(flow.async_step_edit_setup(GLOBAL_INPUT))
         assert result["step_id"] == "select_devices"
 
-        result = asyncio.run(
-            flow.async_step_select_devices(
-                {
-                    FIELD_WATER_CLIMATE: "climate.water_hp",
-                    FIELD_AIR_CLIMATES: ["climate.air_hp"],
-                }
-            )
+        result = _select(
+            flow,
+            {FIELD_WATER_CLIMATE: "climate.water_hp", FIELD_AIR_CLIMATES: ["climate.air_hp"]},
         )
         assert result["step_id"] == "water_device"
 
@@ -201,9 +199,7 @@ class TestOptionsFlow:
         }
 
         asyncio.run(flow.async_step_edit_setup(renamed))
-        asyncio.run(
-            flow.async_step_select_devices({FIELD_AIR_CLIMATES: ["climate.air_hp"]})
-        )
+        _select(flow, {FIELD_AIR_CLIMATES: ["climate.air_hp"]})
         asyncio.run(flow.async_step_air_device(AIR_INPUT))
 
         kwargs = flow.hass.config_entries.async_update_entry.call_args.kwargs
@@ -233,24 +229,26 @@ class TestTargetSourceAndRole:
     def test_a_controlled_heat_pump_that_sets_the_target_is_refused(self):
         flow = self._flow_following("climate.tado")
 
+        result = _select(flow, {FIELD_WATER_CLIMATE: "climate.tado"})
+
+        assert result["step_id"] == "device_roles"
+        assert result["errors"] == {"base": "target_source_controlled"}
+
+    def test_a_followed_thermostat_is_ticked_as_only_read(self):
+        flow = self._flow_following("climate.tado")
+
         result = asyncio.run(
             flow.async_step_select_devices({FIELD_WATER_CLIMATE: "climate.tado"})
         )
+        (marker,) = result["data_schema"].schema
 
-        assert result["step_id"] == "select_devices"
-        assert result["errors"] == {"base": "target_source_controlled"}
+        assert result["step_id"] == "device_roles"
+        assert marker.description == {"suggested_value": ["climate.tado"]}
 
     def test_only_read_leads_to_a_page_with_sensors_only(self):
         flow = self._flow_following("climate.tado")
 
-        result = asyncio.run(
-            flow.async_step_select_devices(
-                {
-                    FIELD_WATER_CLIMATE: "climate.tado",
-                    FIELD_OBSERVED_CLIMATES: ["climate.tado"],
-                }
-            )
-        )
+        result = _select(flow, {FIELD_WATER_CLIMATE: "climate.tado"}, ["climate.tado"])
         assert result["step_id"] == "water_device"
         assert set(result["data_schema"].schema) == {"sensors"}
 
@@ -262,7 +260,7 @@ class TestTargetSourceAndRole:
     def test_new_heat_pumps_are_controlled(self):
         flow = _make_config_flow()
         asyncio.run(flow.async_step_user(GLOBAL_INPUT))
-        asyncio.run(flow.async_step_select_devices({FIELD_AIR_CLIMATES: ["climate.air_hp"]}))
+        _select(flow, {FIELD_AIR_CLIMATES: ["climate.air_hp"]})
 
         result = asyncio.run(flow.async_step_air_device(AIR_INPUT))
 

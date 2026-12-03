@@ -44,16 +44,17 @@
             "data_description": {
               "air_climate_entity_ids": "Select one or more air-to-air heat pumps. These act as assist devices."
             }
-          },
-          "observed": {
-            "name": "👁️ Only read",
-            "data": {
-              "observed_climate_entity_ids": "Heat pumps PowerClimate only reads (optional)"
-            },
-            "data_description": {
-              "observed_climate_entity_ids": "Of the heat pumps selected above, choose the ones PowerClimate sends nothing to, in any preset. It only uses their readings (supply temperature, power, whether they run). Their page then asks for the sensors only. Choose a thermostat whose schedule people use, such as one you follow the target from."
-            }
           }
+        }
+      },
+      "device_roles": {
+        "title": "Role per heat pump",
+        "description": "Tick the heat pumps PowerClimate only reads. It sends them nothing, in any preset, and only uses their readings (supply temperature, power, whether they run); their page then asks for the sensors only. Leave the others unticked: PowerClimate controls those. Tick a thermostat whose schedule people use, such as one you follow the target from.",
+        "data": {
+          "observed_climate_entity_ids": "Only read"
+        },
+        "data_description": {
+          "observed_climate_entity_ids": "PowerClimate controls every heat pump left unticked."
         }
       },
       "water_device": {
@@ -165,8 +166,8 @@
       "invalid_offsets": "Lower offset must be less than or equal to upper offset.",
       "invalid_setpoint_range": "Minimum temperature must be lower than maximum temperature.",
       "invalid_eta_thresholds": "The OFF ETA threshold must be lower than the ON ETA threshold.",
-      "target_source_controlled": "A thermostat you follow the target from is selected as a heat pump but is not Only read. PowerClimate would then overwrite its schedule. Add it to Only read, or stop following it.",
-      "only_read_not_selected": "Only read can only hold heat pumps selected above."
+      "target_source_controlled": "A thermostat you follow the target from is selected as a heat pump but is not ticked as Only read. PowerClimate would then overwrite its schedule. Tick it, or stop following it.",
+      "only_read_not_selected": "Only read can only hold the selected heat pumps."
     },
     "abort": {
       "already_configured": "A PowerClimate entry with this name is already configured."
@@ -226,16 +227,17 @@
             "data_description": {
               "air_climate_entity_ids": "Select one or more air-to-air heat pumps. These act as assist devices."
             }
-          },
-          "observed": {
-            "name": "👁️ Only read",
-            "data": {
-              "observed_climate_entity_ids": "Heat pumps PowerClimate only reads (optional)"
-            },
-            "data_description": {
-              "observed_climate_entity_ids": "Of the heat pumps selected above, choose the ones PowerClimate sends nothing to, in any preset. It only uses their readings (supply temperature, power, whether they run). Their page then asks for the sensors only. Choose a thermostat whose schedule people use, such as one you follow the target from."
-            }
           }
+        }
+      },
+      "device_roles": {
+        "title": "Role per heat pump",
+        "description": "Tick the heat pumps PowerClimate only reads. It sends them nothing, in any preset, and only uses their readings (supply temperature, power, whether they run); their page then asks for the sensors only. Leave the others unticked: PowerClimate controls those. Tick a thermostat whose schedule people use, such as one you follow the target from.",
+        "data": {
+          "observed_climate_entity_ids": "Only read"
+        },
+        "data_description": {
+          "observed_climate_entity_ids": "PowerClimate controls every heat pump left unticked."
         }
       },
       "water_device": {
@@ -408,8 +410,8 @@
       "invalid_offsets": "Lower offset must be less than or equal to upper offset.",
       "invalid_setpoint_range": "Minimum temperature must be lower than maximum temperature.",
       "invalid_eta_thresholds": "The OFF ETA threshold must be lower than the ON ETA threshold.",
-      "target_source_controlled": "A thermostat you follow the target from is selected as a heat pump but is not Only read. PowerClimate would then overwrite its schedule. Add it to Only read, or stop following it.",
-      "only_read_not_selected": "Only read can only hold heat pumps selected above."
+      "target_source_controlled": "A thermostat you follow the target from is selected as a heat pump but is not ticked as Only read. PowerClimate would then overwrite its schedule. Tick it, or stop following it.",
+      "only_read_not_selected": "Only read can only hold the selected heat pumps."
     }
   },
   "entity": {

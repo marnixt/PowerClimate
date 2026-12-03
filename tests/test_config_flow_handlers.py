@@ -15,10 +15,12 @@ from custom_components.powerclimate.config_flow_handlers import (
     air_device_defaults,
     build_advanced_schema,
     build_air_device_schema,
+    build_device_roles_schema,
     build_experimental_schema,
     build_global_schema,
     build_select_devices_schema,
     build_water_device_schema,
+    device_roles_defaults,
     entry_name_from_input,
     experimental_form_defaults,
     flatten_section_data,
@@ -242,7 +244,6 @@ class TestClearableFields:
             {
                 "water_device": {},
                 "air_devices": {FIELD_AIR_CLIMATES: ["climate.airco"]},
-                "observed": {},
             }
         )
 
@@ -262,7 +263,6 @@ class TestClearableFields:
             {
                 "water_device": {FIELD_WATER_CLIMATE: "climate.water_hp"},
                 "air_devices": {},
-                "observed": {},
             }
         )
 
@@ -700,22 +700,46 @@ class TestOnlyRead:
 
         assert errors == {}
 
-    def test_stored_roles_and_followed_thermostats_are_suggested(self):
-        stored_observed = {CONF_CLIMATE_ENTITY: "climate.tado", "control_mode": "observe"}
-        defaults = select_devices_defaults(
+    def test_stored_roles_and_followed_thermostats_are_ticked(self):
+        stored = [
+            {CONF_CLIMATE_ENTITY: "climate.tado", "control_mode": "observe"},
+            {CONF_CLIMATE_ENTITY: "climate.airco", "control_mode": "controlled"},
+            {CONF_CLIMATE_ENTITY: "climate.gone", "control_mode": "observe"},
+        ]
+        defaults = device_roles_defaults(
+            stored,
+            ["climate.tado", "climate.airco", "climate.new"],
+            ["climate.new"],
             None,
-            [stored_observed, {CONF_CLIMATE_ENTITY: "climate.airco"}],
-            None,
-            follow_entities=["climate.airco"],
         )
 
-        assert defaults[FIELD_OBSERVED_CLIMATES] == ["climate.tado", "climate.airco"]
+        # A heat pump that is no longer selected is not ticked.
+        assert defaults[FIELD_OBSERVED_CLIMATES] == ["climate.tado", "climate.new"]
 
     def test_a_new_setup_preselects_no_followed_thermostat(self):
-        defaults = select_devices_defaults(None, [], None, follow_entities=["climate.tado"])
+        defaults = select_devices_defaults(None, [], None)
 
         assert FIELD_WATER_CLIMATE not in defaults
-        assert FIELD_OBSERVED_CLIMATES not in defaults
+
+    def test_role_step_has_a_checkbox_per_heat_pump(self):
+        schema = build_device_roles_schema(
+            {FIELD_OBSERVED_CLIMATES: ["climate.tado"]},
+            [("climate.tado", "Tado"), ("climate.airco", "Airco")],
+        )
+        (marker,) = schema.schema
+        config = schema.schema[marker].config
+
+        assert marker.description == {"suggested_value": ["climate.tado"]}
+        assert config["multiple"] is True
+        assert config["mode"] == "list"
+        assert [o["label"] for o in config["options"]] == ["Tado", "Airco"]
+
+        # Unticking every box leaves the key out: nothing is Only read.
+        observed, errors = process_observed_input(
+            schema({}), "climate.tado", ["climate.airco"], []
+        )
+        assert errors == {}
+        assert observed == set()
 
     def test_only_read_pages_have_their_sensors_only(self):
         water = build_water_device_schema(water_device_defaults(None, None), observed=True)

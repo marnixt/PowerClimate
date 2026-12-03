@@ -16,10 +16,12 @@ from .config_flow_handlers import (
     air_device_defaults,
     build_advanced_schema,
     build_air_device_schema,
+    build_device_roles_schema,
     build_experimental_schema,
     build_global_schema,
     build_select_devices_schema,
     build_water_device_schema,
+    device_roles_defaults,
     experimental_form_defaults,
     flatten_section_data,
     global_form_defaults,
@@ -70,6 +72,9 @@ class _DeviceFlowMixin:
     def _existing_water_device(self) -> dict[str, Any] | None:
         raise NotImplementedError
 
+    def _stored_devices(self) -> list[dict[str, Any]]:
+        raise NotImplementedError
+
     def _existing_air_device(self, climate_entity: str) -> dict[str, Any] | None:
         raise NotImplementedError
 
@@ -92,25 +97,57 @@ class _DeviceFlowMixin:
                 user_input
             )
             if not errors:
-                observed, errors = process_observed_input(
-                    user_input, water_entity, air_entities, self._target_sources()
-                )
-            if not errors:
-                self._observed = observed
                 self._water_entity = water_entity
                 self._air_entities = air_entities
                 self._air_device_index = 0
+                return await self.async_step_device_roles()
 
+        defaults = self._select_devices_defaults(user_input)
+        schema = build_select_devices_schema(defaults)
+        return self.async_show_form(
+            step_id="select_devices",
+            data_schema=schema,
+            errors=errors,
+        )
+
+    def _selected_heat_pumps(self) -> list[str]:
+        """Return the selected heat pumps: the water heat pump first."""
+        return [e for e in [self._water_entity, *self._air_entities] if e]
+
+    def _heat_pump_name(self, entity_id: str) -> str:
+        """Return a heat pump's name as Home Assistant shows it."""
+        hass = getattr(self, "hass", None)
+        state = hass.states.get(entity_id) if hass else None
+        name = getattr(state, "name", None)
+        return name if isinstance(name, str) and name else generate_device_name(entity_id)
+
+    async def async_step_device_roles(
+        self, user_input: dict[str, Any] | None = None
+    ) -> config_entries.ConfigFlowResult:
+        """Choose per selected heat pump whether PowerClimate only reads it."""
+        errors: dict[str, str] = {}
+        selected = self._selected_heat_pumps()
+
+        if user_input is not None:
+            observed, errors = process_observed_input(
+                user_input, self._water_entity, self._air_entities, self._target_sources()
+            )
+            if not errors:
+                self._observed = observed
                 if self._water_entity:
                     return await self.async_step_water_device()
                 if self._air_entities:
                     return await self.async_step_air_device()
                 return await self._finish_device_flow()
 
-        defaults = self._select_devices_defaults(user_input)
-        schema = build_select_devices_schema(defaults)
+        defaults = device_roles_defaults(
+            self._stored_devices(), selected, self._target_sources(), user_input
+        )
+        schema = build_device_roles_schema(
+            defaults, [(entity_id, self._heat_pump_name(entity_id)) for entity_id in selected]
+        )
         return self.async_show_form(
-            step_id="select_devices",
+            step_id="device_roles",
             data_schema=schema,
             errors=errors,
         )
@@ -220,6 +257,9 @@ class PowerClimateConfigFlow(_DeviceFlowMixin, config_entries.ConfigFlow, domain
     def _existing_water_device(self) -> dict[str, Any] | None:
         return None
 
+    def _stored_devices(self) -> list[dict[str, Any]]:
+        return []
+
     def _existing_air_device(self, climate_entity: str) -> dict[str, Any] | None:
         return None
 
@@ -308,12 +348,10 @@ class PowerClimateOptionsFlowHandler(_DeviceFlowMixin, config_entries.OptionsFlo
     ) -> dict[str, Any]:
         # Only the stored devices: suggesting a mirror as the water heat pump
         # would bring back a water device the user just removed.
-        return select_devices_defaults(
-            self._base_water,
-            self._base_air,
-            user_input,
-            follow_entities=self._target_sources(),
-        )
+        return select_devices_defaults(self._base_water, self._base_air, user_input)
+
+    def _stored_devices(self) -> list[dict[str, Any]]:
+        return [d for d in [self._base_water, *self._base_air] if d]
 
     def _existing_water_device(self) -> dict[str, Any] | None:
         if (

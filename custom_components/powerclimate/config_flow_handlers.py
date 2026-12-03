@@ -453,14 +453,8 @@ def select_devices_defaults(
     water_device: dict[str, Any] | None,
     air_devices: list[dict[str, Any]],
     user_input: dict[str, Any] | None,
-    follow_entities: list[str] | None = None,
 ) -> dict[str, Any]:
-    """Build defaults for the device selection step.
-
-    Only stored devices are preselected. follow_entities: thermostats the
-    target is followed from; a stored heat pump among them is suggested as
-    Only read.
-    """
+    """Build defaults for the device selection step: only stored devices."""
     defaults: dict[str, Any] = {}
 
     if water_device:
@@ -470,19 +464,6 @@ def select_devices_defaults(
         defaults[FIELD_AIR_CLIMATES] = [
             d.get(CONF_CLIMATE_ENTITY) for d in air_devices if d.get(CONF_CLIMATE_ENTITY)
         ]
-
-    stored = [d for d in [water_device, *air_devices] if d]
-    observed = [
-        d[CONF_CLIMATE_ENTITY]
-        for d in stored
-        if d.get(CONF_CONTROL_MODE) == CONTROL_MODE_OBSERVE and d.get(CONF_CLIMATE_ENTITY)
-    ]
-    preselected = {defaults.get(FIELD_WATER_CLIMATE), *defaults.get(FIELD_AIR_CLIMATES, [])}
-    for entity_id in follow_entities or []:
-        if entity_id in preselected and entity_id not in observed:
-            observed.append(entity_id)
-    if observed:
-        defaults[FIELD_OBSERVED_CLIMATES] = observed
 
     if user_input:
         defaults.update(user_input)
@@ -502,17 +483,11 @@ def build_select_devices_schema(defaults: dict[str, Any]) -> vol.Schema:
         ((FIELD_AIR_CLIMATES, entity_selector("climate", multiple=True)),),
         clearable=True,
     )
-    observed_fields = build_fields(
-        defaults,
-        ((FIELD_OBSERVED_CLIMATES, entity_selector("climate", multiple=True)),),
-        clearable=True,
-    )
 
     return sectioned_schema(
         (
             ("water_device", water_fields, False),
             ("air_devices", air_fields, False),
-            ("observed", observed_fields, False),
         )
     )
 
@@ -552,6 +527,60 @@ def process_select_devices_input(
         errors["base"] = "duplicate"
 
     return water_entity, air_entities, errors
+
+
+# --- Device Roles Step ---
+
+
+def device_roles_defaults(
+    stored_devices: list[dict[str, Any]],
+    selected: list[str],
+    follow_entities: list[str],
+    user_input: dict[str, Any] | None,
+) -> dict[str, Any]:
+    """Build defaults for the role step: which selected heat pumps are Only read.
+
+    A selected heat pump stored as Only read stays ticked, and so is a selected
+    thermostat the target is followed from (it may not be controlled).
+    """
+    stored_observed = {
+        d.get(CONF_CLIMATE_ENTITY)
+        for d in stored_devices
+        if d.get(CONF_CONTROL_MODE) == CONTROL_MODE_OBSERVE
+    }
+    follow = set(follow_entities)
+    observed = [
+        entity_id
+        for entity_id in selected
+        if entity_id in stored_observed or entity_id in follow
+    ]
+    defaults: dict[str, Any] = {FIELD_OBSERVED_CLIMATES: observed}
+    if user_input:
+        defaults.update(user_input)
+    return defaults
+
+
+def build_device_roles_schema(
+    defaults: dict[str, Any], heat_pumps: list[tuple[str, str]]
+) -> vol.Schema:
+    """Build the role step: a checkbox per selected heat pump.
+
+    heat_pumps: (entity_id, name) of each selected heat pump, in order.
+    """
+    checkboxes = selector(
+        {
+            "select": {
+                "options": [
+                    {"value": entity_id, "label": name} for entity_id, name in heat_pumps
+                ],
+                "multiple": True,
+                "mode": "list",
+            }
+        }
+    )
+    return vol.Schema(
+        build_fields(defaults, ((FIELD_OBSERVED_CLIMATES, checkboxes),), clearable=True)
+    )
 
 
 def process_observed_input(

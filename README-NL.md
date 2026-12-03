@@ -46,7 +46,7 @@ Kopieer `custom_components/powerclimate/` naar `config/custom_components/` van j
 1. Ga naar **Instellingen → Apparaten & diensten → Integratie toevoegen → PowerClimate**.
 2. Geef de hub een naam en kies een of meer ruimtetemperatuursensoren (PowerClimate gebruikt het gemiddelde van de beschikbare waarden).
 3. Kies optioneel thermostaten om te mirroren. Alleen hun setpointwijzigingen worden naar PowerClimate gekopieerd; een gemirrorde thermostaat uitzetten zet PowerClimate niet uit.
-4. Kies een optionele waterwarmtepomp (0 of 1) en nul of meer luchtwarmtepompen.
+4. Kies een optionele waterwarmtepomp (0 of 1) en nul of meer luchtwarmtepompen. Vink op de volgende pagina elke warmtepomp aan die PowerClimate alleen uitleest (**Alleen uitlezen**): die krijgt niets van PowerClimate, alleen zijn metingen worden gebruikt, bijvoorbeeld een thermostaat waarvan mensen het schema gebruiken. Een thermostaat waarvan je het doel volgt staat al aangevinkt.
 
    ![Water- en luchtwarmtepompen kiezen.](docs/images/config-select-devices.png)
 
