@@ -47,3 +47,6 @@ home-assistant.log*
 *.db
 *.sqlite*
 secrets.yaml
+
+# PowerClimate KPI reports (data of your home)
+kpi-reports/
