@@ -306,9 +306,8 @@ Air heat pumps only:
   is below target and not warming (no stall delta), and turns off only once
   the room is 0.5 °C above target. *ETA below the off-threshold* and *Stalled
   at target* do not turn it off. The timers and the minimum on and off times
-  still apply. Without on/off control nothing turns the pump off; with an
-  anti-cycling floor it keeps heating gently even when the room is warm, so
-  turn on/off control on for a pump in comfort.
+  still apply. Without on/off control nothing turns the pump off; the room
+  control then turns it down to its lower offset.
 - When the pump has been off for 5 minutes, its integral
   starts afresh once it runs comfort again. A shorter spell (a sensor dropping
   out at start-up, say) keeps the integral.
@@ -350,15 +349,15 @@ the heat pump measures, so the compressor keeps turning slowly instead.
   ran that long thanks to the floor, and lowering it would bring the short
   cycle back. The learned offset is kept across restarts.
 - Heating only, in every preset but Boost. It steps aside (and learns
-  nothing) while the room is above target plus the maximum overshoot, while
-  the heat pump does not heat, and when PowerClimate turns it off. A run that
+  nothing) while the room is less than 0.2 °C below the target or above it,
+  while the heat pump does not heat, and when PowerClimate turns it off. Near
+  the target the setpoint may then follow the room down: should the
+  compressor stop there, no harm is done, the room is warm enough. A run that
   was already going when tracking began (after a restart) never counts.
 - In the comfort preset the learned offset is also the floor of the room
   control.
 
-Without on/off control a heat pump with a raised offset keeps heating gently
-also when the room is warm, until the room is above target plus the maximum
-overshoot. The HPx Mode sensor shows `anti_cycle_min_offset`,
+The HPx Mode sensor shows `anti_cycle_min_offset`,
 `compressor_running`, `compressor_last_run_minutes`,
 `anti_cycle_short_cycles` and `anti_cycle_floor_holding`.
 

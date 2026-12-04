@@ -1556,6 +1556,14 @@ def test_anti_cycle_offset_returns_the_learned_offset_while_heating() -> None:
     assert entity._anti_cycle_seen == {"climate.air1"}
 
 
+def test_anti_cycle_offset_applies_further_below_target() -> None:
+    """Target 21.0: 20.7 lies more than the near-target margin below it."""
+    entity = _anti_cycle_entity(room=20.7)
+    device = {CONF_CLIMATE_ENTITY: "climate.air1"}
+
+    assert entity._anti_cycle_offset(device, 1, 800.0, heating=True) == 1.5
+
+
 @pytest.mark.parametrize(
     ("anti_cycle", "hvac", "room", "heating"),
     [
@@ -1563,6 +1571,8 @@ def test_anti_cycle_offset_returns_the_learned_offset_while_heating() -> None:
         (True, HVACMode.COOL, 20.0, True),  # cooling
         (True, HVACMode.HEAT, 20.0, False),  # the pump does not heat
         (True, HVACMode.HEAT, 21.6, True),  # room above target + overshoot
+        (True, HVACMode.HEAT, 21.0, True),  # room at target
+        (True, HVACMode.HEAT, 20.8, True),  # room just below target
     ],
 )
 def test_anti_cycle_steps_aside(

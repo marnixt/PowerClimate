@@ -60,6 +60,18 @@ def water_overshoot(
     return room > target + maximum_overshoot
 
 
+def room_near_target(
+    room: float | None,
+    target: float | None,
+    margin: float,
+    cooling: bool,
+) -> bool:
+    """Return True when the room is at most margin below the target, or above it (heating)."""
+    if cooling or room is None or target is None:
+        return False
+    return room >= target - margin
+
+
 def water_demand(room: float | None, target: float | None, cooling: bool) -> bool:
     """Return True when the water heat pump should turn on: the room is below target.
 

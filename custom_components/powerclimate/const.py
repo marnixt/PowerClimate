@@ -162,6 +162,10 @@ ANTI_CYCLE_STEP = 0.5
 ANTI_CYCLE_MAX_RAISE = 2.0
 # Each stretch of uninterrupted running this long lowers it one step again.
 ANTI_CYCLE_DECAY_SECONDS = 2 * 3600.0
+# From this far below the target (°C) the room counts as at target: the
+# learned offset steps aside, so the setpoint may follow the room down, and a
+# compressor stop is not learned from (the room is warm enough anyway).
+ANTI_CYCLE_NEAR_TARGET_MARGIN = 0.2
 
 # Setpoint offset configuration
 # Floor = current_temp + lower_offset (lower: -6 to 3)

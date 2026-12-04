@@ -46,6 +46,18 @@ def test_water_overshoot_uses_maximum_overshoot() -> None:
     assert staging.water_overshoot(21.5, 21.0, 0.5, cooling=False) is False
 
 
+def test_room_near_target_within_margin_or_above() -> None:
+    assert staging.room_near_target(20.8, 21.0, 0.2, cooling=False) is True
+    assert staging.room_near_target(21.5, 21.0, 0.2, cooling=False) is True
+    assert staging.room_near_target(20.7, 21.0, 0.2, cooling=False) is False
+
+
+def test_room_near_target_false_in_cool_mode_or_without_readings() -> None:
+    assert staging.room_near_target(21.0, 21.0, 0.2, cooling=True) is False
+    assert staging.room_near_target(None, 21.0, 0.2, cooling=False) is False
+    assert staging.room_near_target(21.0, None, 0.2, cooling=False) is False
+
+
 def test_water_overshoot_false_in_cool_mode() -> None:
     assert staging.water_overshoot(25.0, 21.0, 0.5, cooling=True) is False
 

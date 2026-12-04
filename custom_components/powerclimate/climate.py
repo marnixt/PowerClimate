@@ -34,6 +34,7 @@ from .anti_cycle import AntiCycle
 from .assist_controller import AssistPumpController
 from .config_accessor import ConfigAccessor
 from .const import (
+    ANTI_CYCLE_NEAR_TARGET_MARGIN,
     CONF_ALLOW_ON_OFF_CONTROL,
     CONF_CLIMATE_ENTITY,
     CONF_ROOM_SENSOR_VALUES,
@@ -1160,8 +1161,9 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
         """Track a heat pump's compressor and return its learned minimum offset.
 
         None when anti-cycling is off for the pump, while cooling, while the
-        pump does not heat, and while the room is too warm: then the
-        compressor may stop, and that stop is not learned from.
+        pump does not heat, and while the room is at or near the target: then
+        the setpoint may follow the room down and the compressor may stop,
+        and that stop is not learned from.
         """
         entity_id = device.get(CONF_CLIMATE_ENTITY)
         if (
@@ -1169,7 +1171,12 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
             or not self._config.device_anti_cycle(device)
             or self._is_cooling()
             or not heating
-            or self._water_overshoot()
+            or staging.room_near_target(
+                self.current_temperature,
+                self._target_temperature,
+                ANTI_CYCLE_NEAR_TARGET_MARGIN,
+                False,
+            )
         ):
             return None
         tracker = self._anti_cycle(entity_id)

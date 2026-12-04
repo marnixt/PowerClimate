@@ -24,7 +24,9 @@ lower offset, the learned offset no longer applies.
 
 Learning only happens while PowerClimate wants the pump to heat (the caller
 says so): a stop because PowerClimate turned the pump off, a run during boost
-or cooling, or a stop while the room is too warm says nothing about cycling.
+or cooling, or a stop while the room is at or near the target says nothing
+about cycling (the floor does not apply then either: a stop there does no
+harm, the room is warm enough).
 A run whose start was not seen (just after a restart) never counts as short.
 Pure logic: the caller passes the readings and the time.
 """

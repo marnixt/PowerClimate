@@ -2,6 +2,11 @@
 
 This file consolidates release notes and highlights useful for HACS and users.
 
+## Unreleased
+
+**Changed**
+- **Anti-cycling steps aside near the target**: the learned offset no longer applies once the room is less than 0.2 °C below the target or above it (before: only above target plus the maximum overshoot). Near the target the setpoint may follow the room down, so an assist pump with a learned offset no longer keeps heating hard past the target until it overshoots and on/off control turns it off, again and again. A compressor stop near the target is not learned from: the room is warm enough anyway.
+
 ## 0.10.0-alpha.1 — 2026-12-03
 
 **Summary**

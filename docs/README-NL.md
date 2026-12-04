@@ -318,8 +318,7 @@ Alleen voor luchtwarmtepompen:
   als de kamer 0,5 °C boven het doel zit. *ETA onder de uit-drempel* en
   *Stilstand op het doel* zetten hem niet uit. De timers en de minimale aan-
   en uit-tijd gelden nog wel. Zonder aan/uit-regeling zet niets de pomp uit;
-  met een anti-pendel-ondergrens blijft hij dan zachtjes stoken, ook als de
-  kamer warm is. Zet aan/uit-regeling dus aan voor een pomp in comfort.
+  de kamerregeling draait hem dan terug tot zijn onderste offset.
 - Heeft de pomp 5 minuten uit gestaan, dan begint zijn
   integraal opnieuw zodra hij weer comfort draait. Een kortere periode
   (bijvoorbeeld een sensor die bij het opstarten even wegvalt) laat de
@@ -365,15 +364,15 @@ blijft draaien.
   stap. Tijd waarin de bodem het setpoint vasthoudt telt niet: de pomp draaide
   alleen zo lang dankzij de bodem, en verlagen zou de korte cyclus terugbrengen. De geleerde offset blijft bewaard na een herstart.
 - Alleen bij verwarmen, in elke preset behalve Boost. Hij staat opzij (en
-  leert niets) zolang de kamer boven doel plus maximale overshoot is, zolang
-  de warmtepomp niet verwarmt en wanneer PowerClimate hem uitzet. Een run die
-  al liep toen het volgen begon (na een herstart) telt nooit.
+  leert niets) zolang de kamer minder dan 0,2 °C onder het doel of erboven
+  zit, zolang de warmtepomp niet verwarmt en wanneer PowerClimate hem uitzet.
+  Vlak bij het doel mag het setpoint dan met de kamer mee omlaag: stopt de
+  compressor daar, dan is dat geen probleem, de kamer is warm genoeg. Een run
+  die al liep toen het volgen begon (na een herstart) telt nooit.
 - In de preset comfort is de geleerde offset ook de ondergrens van de
   kamerregeling.
 
-Zonder aan/uit-controle blijft een warmtepomp met een verhoogde offset ook
-zacht verwarmen als de kamer warm is, tot de kamer boven doel plus maximale
-overshoot komt. De sensor HPx Mode toont `anti_cycle_min_offset`,
+De sensor HPx Mode toont `anti_cycle_min_offset`,
 `compressor_running`, `compressor_last_run_minutes`,
 `anti_cycle_short_cycles` en `anti_cycle_floor_holding`.
 
