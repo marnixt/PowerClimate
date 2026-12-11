@@ -17,7 +17,7 @@ Not affiliated with Home Assistant.
 - **Per-device offsets and limits**: separate lower/upper offsets for heating and cooling per device, plus global minimum/maximum setpoints.
 - **Heating and cooling**: air heat pumps that can cool are used in cool mode; the water heat pump is left out of cooling.
 - **Manual or automatic assists**: you decide when assists run, or let PowerClimate switch them on and off with timers and anti-short-cycle protection.
-- **Anti-cycling per heat pump**: optionally, PowerClimate learns how far above its own temperature a heat pump's setpoint must stay so the compressor keeps running instead of stopping and starting again.
+- **Steady running**: a minimum push per heat pump keeps the compressor at low power instead of stopping and starting again.
 - **Presets**: `none`, `boost`, `away`, `main only` (only the main heat pump), `supply advice` (steer the water heat pump's supply temperature towards an advised value) and `comfort` (heat pumps push harder while the room stays below target).
 - **Thermostat mirroring**: setpoint changes on selected thermostats are copied to PowerClimate.
 - **Diagnostics**: a mode sensor per heat pump, room and water derivatives, total power and a diagnostics download.
@@ -53,7 +53,7 @@ Copy `custom_components/powerclimate/` into your Home Assistant `config/custom_c
 
    ![Configuring an air heat pump.](docs/images/config-air-device.png)
 
-The **device temperature sensor** is optional. Left empty, PowerClimate uses the temperature the heat pump's climate entity reports. Filled in, that sensor replaces it as the heat pump's own temperature: the base of its offsets, anti-cycling and room control. Use it when the heat pump controls on a temperature its climate entity does not show, for example the return air of an air conditioner that runs 1–2 °C above the room. Such a sensor may report whole degrees that flip every few seconds: PowerClimate follows every change and uses the highest reading of the last 5 minutes when heating (the lowest when cooling), so the setpoint clears the peaks at which the unit would stop. While the sensor is unavailable the climate entity's temperature is used.
+The **device temperature sensor** is optional. Left empty, PowerClimate uses the temperature the heat pump's climate entity reports. Filled in, that sensor replaces it as the heat pump's own temperature: the base of its offsets and room control. Use it when the heat pump controls on a temperature its climate entity does not show, for example the return air of an air conditioner that runs 1–2 °C above the room. Such a sensor may report whole degrees that flip every few seconds: PowerClimate follows every change and uses the highest reading of the last 5 minutes when heating (the lowest when cooling), so the setpoint clears the peaks at which the unit would stop. While the sensor is unavailable the climate entity's temperature is used.
 
 Set the lower heating offset so that the heat pump almost, but not completely, stops: with −3 °C the setpoint is at least 17 °C while the heat pump itself measures 20 °C.
 

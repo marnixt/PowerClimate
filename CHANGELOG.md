@@ -2,6 +2,23 @@
 
 This file consolidates release notes and highlights useful for HACS and users.
 
+## Unreleased
+
+**Summary**
+One simple control model for air heat pumps in the comfort preset, instead of a stack of mechanisms that undid each other. Read **Removed** and **Upgrading**: there is no migration.
+
+**Changed**
+- **Minimum push**: the lower heating offset of a heat pump is now the only floor of its setpoint. Set high enough (about 1 °C for many air heat pumps), it keeps the compressor running at low power while the heat pump is on.
+- **On/off of an air heat pump in comfort** follows a plain band on the room temperature: on below target minus the **Stall temperature difference**, off at target plus the **Maximum overshoot** (both existing advanced options). ETA, water temperature and the room's trend no longer count there. A water heat pump that takes part in comfort still pushes to its limit first.
+
+**Removed**
+- **Anti-cycling** with its learned offset. The offset rose to its cap within hours and stayed there.
+- **Room control derivative time**, the **Room control power limit** and the learned power ceiling, and the gentle start (0.1 °C per minute). Their diagnostics attributes disappear as well.
+
+**Upgrading**
+- Stored settings of the removed options are ignored.
+- For an air heat pump in comfort: set the lower heating offset to about 1 °C, and turn on its on/off control so it can stop when the room is warm enough.
+
 ## 0.10.0-alpha.2 — 2026-12-04
 
 **Summary**

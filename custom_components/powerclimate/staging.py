@@ -60,18 +60,6 @@ def water_overshoot(
     return room > target + maximum_overshoot
 
 
-def room_near_target(
-    room: float | None,
-    target: float | None,
-    margin: float,
-    cooling: bool,
-) -> bool:
-    """Return True when the room is at most margin below the target, or above it (heating)."""
-    if cooling or room is None or target is None:
-        return False
-    return room >= target - margin
-
-
 def water_demand(room: float | None, target: float | None, cooling: bool) -> bool:
     """Return True when the water heat pump should turn on: the room is below target.
 
@@ -114,8 +102,7 @@ def assist_mode(
     off timer runs stays minimal until it turns off. In the comfort preset a
     pump that takes part (room_control) runs comfort instead of setpoint,
     also at target and while its off timer runs: its room control turns it
-    down to low power itself, so it does not jump between minimal and a full
-    push around the target.
+    down to its minimum push itself.
     """
     if preset == PRESET_BOOST:
         return MODE_BOOST

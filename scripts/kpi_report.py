@@ -306,9 +306,7 @@ def report_entry(ha: HomeAssistant, entry: dict, args, tz: ZoneInfo, start, end)
         if not climate:
             continue
         water = device.get("device_role") == "water" or device.get("water_sensor_entity_id")
-        threshold = to_float(device.get("anti_cycle_power_threshold_w")) or (
-            WATER_THRESHOLD_W if water else DEFAULT_THRESHOLD_W
-        )
+        threshold = WATER_THRESHOLD_W if water else DEFAULT_THRESHOLD_W
         hp_rows = ha.history(climate, start, end, attributes=True)
         power = (
             [(t, to_float(s)) for t, s, _ in ha.history(power_entity, start, end, False)]

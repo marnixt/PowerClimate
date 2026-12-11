@@ -63,21 +63,22 @@ def _storage(stored=None):
     return storage, store
 
 
-def test_load_skips_invalid_entries() -> None:
+def test_load_skips_invalid_and_unknown_entries() -> None:
     storage, _store = _storage(
         {
             "rooms": {
                 "climate.air1": _snapshot().to_dict(),
                 "climate.air2": {"integral": "x"},
             },
-            "power_ceilings": {"climate.air1": 2530.0, "climate.air2": "x", "climate.air3": 0},
+            # Written by an earlier version.
+            "power_ceilings": {"climate.air1": 2530.0},
+            "anti_cycle_offsets": {"climate.air1": 1.5},
         }
     )
 
     loaded = asyncio.run(storage.async_load())
 
     assert loaded.rooms == {"climate.air1": _snapshot()}
-    assert loaded.power_ceilings == {"climate.air1": 2530.0}
 
 
 def test_load_without_stored_data() -> None:
@@ -88,30 +89,18 @@ def test_load_without_stored_data() -> None:
     assert loaded == RoomState()
 
 
-def test_load_of_storage_without_ceilings() -> None:
-    """A file written before the ceilings were stored still loads."""
-    storage, _store = _storage({"rooms": {"climate.air1": _snapshot().to_dict()}})
-
-    loaded = asyncio.run(storage.async_load())
-
-    assert loaded.rooms == {"climate.air1": _snapshot()}
-    assert loaded.power_ceilings == {}
-
-
 def test_save_writes_the_state() -> None:
     storage, store = _storage()
 
     asyncio.run(
         storage.async_save(
-            RoomState(rooms={"climate.air1": _snapshot()}, power_ceilings={"climate.air1": 2530.0})
+            RoomState(rooms={"climate.air1": _snapshot()})
         )
     )
 
     store.async_save.assert_awaited_once_with(
         {
             "rooms": {"climate.air1": _snapshot().to_dict()},
-            "power_ceilings": {"climate.air1": 2530.0},
-            "anti_cycle_offsets": {},
         }
     )
 
@@ -164,17 +153,5 @@ def test_periodic_save_writes_the_current_state() -> None:
     store.async_save.assert_awaited_once_with(
         {
             "rooms": {"climate.air1": _snapshot().to_dict()},
-            "power_ceilings": {},
-            "anti_cycle_offsets": {},
         }
     )
-
-
-def test_load_reads_anti_cycle_offsets() -> None:
-    storage, _store = _storage(
-        {"anti_cycle_offsets": {"climate.air1": 1.5, "climate.air2": "x"}}
-    )
-
-    loaded = asyncio.run(storage.async_load())
-
-    assert loaded.anti_cycle_offsets == {"climate.air1": 1.5}

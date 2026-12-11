@@ -13,7 +13,7 @@ temperature offsets. Release notes are in the [CHANGELOG](../CHANGELOG.md).
 - **Multi-heat-pump orchestration**: one virtual thermostat drives an optional water-based heat pump and any number of air-based assist heat pumps.
 - **Offsets and limits**: lower/upper offsets per device for heating and cooling, and global minimum/maximum setpoints.
 - **Assists: manual or automatic on/off**: optional timers and anti-short-cycle protection.
-- **Anti-cycling per heat pump**: a learned minimum setpoint offset keeps the compressor running instead of stopping and starting again.
+- **Steady running**: a minimum push per heat pump keeps the compressor at low power instead of stopping and starting again.
 - **Presets**: `none`, `boost`, `away`, `main only` and `supply advice`.
 - **Follow target from thermostat**: setpoint changes on selected thermostats (their schedule, app or buttons) become PowerClimate's target; one way only, and their HVAC on/off state is ignored.
 - **Role per heat pump**: *Controlled* (PowerClimate sends setpoints and modes) or *Only read* (PowerClimate sends nothing and only uses its readings).
@@ -56,8 +56,7 @@ Copy the `custom_components/powerclimate/` folder into your Home Assistant `conf
 Offsets are relative to the temperature the heat pump itself measures. The
 lower heating offset ranges from −6 to +3 °C and the upper from −3 to +6 °C (the
 same for cooling). Set the lower heating offset so that the heat pump almost,
-but not completely, stops; with [anti-cycling](#anti-cycling-compressor) on,
-PowerClimate lifts it where needed. The upper heating offset (**Maximum push
+but not completely, stops: it is the [minimum push](#minimum-push-no-short-cycles). The upper heating offset (**Maximum push
 above own temperature**) limits how hard PowerClimate pushes a heat pump, in
 every preset: on a hybrid heat pump a large push can make it fire its gas
 boiler early (some, like Quatt, have their own setting for that), and a smaller
@@ -237,24 +236,16 @@ warm air), and a small but lasting shortage gives it hardly any error to act
 on: it runs slowly while the room stays below target. Room control changes the
 setpoint of each heat pump that takes part, in the `comfort` preset (heating):
 
-- **Setpoint**: device temperature + (room target − expected room
-  temperature) + integral. The first part passes on the room error
+- **Setpoint**: device temperature + (room target − room temperature) +
+  integral. The first part passes on the room error
   PowerClimate measures, one to one.
-- **Looking ahead** (derivative time, default 30 minutes for an air heat pump,
-  off for the water heat pump): the expected room temperature is the room
-  temperature plus its current rate over the derivative time, at most 1 °C
-  away. While the room warms up quickly the control already eases off and the
-  integral starts to shrink before the room reaches the target, so a push
-  built up during a long warm-up does not overshoot. In a steady room the
-  expected and measured temperature are the same and nothing changes. Roughly
-  how long the room takes to respond to the heat pump; 0 turns it off.
-- **Integral**: grows while the expected room is below target and shrinks
+- **Integral**: grows while the room is below target and shrinks
   while it is above, by the error once per integral time (default 30 minutes
   for the water heat pump, 10 minutes for an air heat pump). A shortage of
   0.3 °C adds about 0.6 °C per hour with 30 minutes.
 - **Limits**: the result stays within the device's heating offsets and the
   global min/max setpoint. With the setpoint at the upper offset the integral
-  stops growing.
+  stops growing, at the lower offset it stops shrinking.
 - **Overshoot**: when the room is above target + `Maximum overshoot`, the
   setpoint goes to the lower offset.
 - **Start**: the integral starts at zero, so the first setpoint is the device
@@ -278,36 +269,21 @@ Water heat pump only:
 - **Stalled room**: the *stalled below target* assist condition waits until
   the water heat pump cannot push harder (setpoint at its upper offset, or
   supply at the threshold). The ETA and water temperature conditions are
-  unchanged.
+  unchanged for an assist without room control.
 
 Air heat pumps only:
 
-- **Flat out**: once the pump's power has stayed at its maximum for
-  2 minutes, the integral stops growing: a higher setpoint gives no extra
-  heat, and the push would only have to unwind once the room reaches the
-  target. It may still shrink, and the room error still passes on. The
-  maximum is learned: the power the pump keeps while the room control pushes
-  it to its upper offset, raised at once when the pump is seen drawing more
-  and lowered over about an hour when it keeps drawing less there. It counts
-  from 95% of that and is kept across restarts. Until the pump has been pushed
-  that hard once, only the upper offset bounds the integral. Set **Room
-  control power limit** to use a fixed power instead.
 - **Stays in comfort**: the pump stays in comfort at target and while its
-  off timer runs; it no longer drops to minimal. To keep its compressor from
-  stopping and starting near the target, turn on
-  [anti-cycling](#anti-cycling-compressor): its learned offset becomes the
-  floor of the room control, and the integral does not shrink while the
-  setpoint sits at that floor.
-- **Starts gently**: the setpoint rises at most 0.1 °C per minute (0.5 °C in
-  5 minutes), starting at the floor. The integral does not grow while the
-  ramp holds the setpoint back. A controller that continues from a saved
-  integral ramps on from the pump's current setpoint.
-- **On and off with on/off control**: the pump turns on as soon as the room
-  is below target and not warming (no stall delta), and turns off only once
-  the room is 0.5 °C above target. *ETA below the off-threshold* and *Stalled
-  at target* do not turn it off. The timers and the minimum on and off times
-  still apply. Without on/off control nothing turns the pump off; the room
-  control then turns it down to its lower offset.
+  off timer runs; it does not drop to minimal. Its setpoint never goes below
+  the [minimum push](#minimum-push-no-short-cycles).
+- **On and off with on/off control**: the pump turns on when the room is more
+  than the `Stall temperature difference` below target, and off at target +
+  `Maximum overshoot` (both under Advanced options). Within that band it stays
+  as it is. When the water heat pump takes part in comfort too, the assist
+  first waits until that cannot push harder. The ETA, water temperature and
+  stalled-at-target conditions do not count. The timers and the minimum on and
+  off times still apply. Without on/off control nothing turns the pump off; the
+  room control then turns it down to its lower offset.
 - When the pump has been off for 5 minutes, its integral
   starts afresh once it runs comfort again. A shorter spell (a sensor dropping
   out at start-up, say) keeps the integral.
@@ -322,47 +298,31 @@ not apply to it).
 
 Turn it on per heat pump under **Configure → Edit setup**, in the **Control
 behavior** section of the heat pump's page (**Room control (Comfort preset)**
-**Room control integral time** and **Room control derivative time**, plus
-**Room control power limit** for an air heat pump). It is off for new heat
+and **Room control integral time**). It is off for new heat
 pumps. The `comfort` preset appears once a heat pump has it on. Each heat pump
 has an **HPx Room Correction** sensor with the correction (setpoint minus
-device temperature), and the error, the P, D and I parts, whether the power is
-at its maximum, the learned maximum and whether the heat pump is at its limit
-as attributes, so you can graph the controller.
+device temperature), and the error, the P and I parts and whether the heat pump
+is at its limit as attributes, so you can graph the controller.
 
-### Anti-cycling (compressor)
+### Minimum push (no short cycles)
 
-A heat pump that is on but reaches its setpoint stops its compressor and
-starts it again minutes later: it cycles. PowerClimate can only steer it
-through its setpoint, so with **Anti-cycling** on it learns a minimum offset
-per heat pump and keeps the setpoint at least that far above the temperature
-the heat pump measures, so the compressor keeps turning slowly instead.
+A heat pump that is on but reaches its setpoint stops its compressor and starts
+it again minutes later: it cycles. PowerClimate can only steer it through its
+setpoint, so the **lower heating offset** is the minimum push: the setpoint
+stays at least that far above the temperature the heat pump measures, and the
+compressor keeps running at low power for as long as the heat pump is on.
 
-- The compressor counts as running while the power sensor reads at least the
-  **Anti-cycling compressor power threshold** (default 100 W: above standby,
-  below the lowest power while running). Two minutes below it is a stop.
-- A run shorter than 15 minutes raises the minimum offset by 0.5 °C, to at
-  most 2 °C above the lower heating offset and never above the upper offset.
-- Every 2 hours of uninterrupted running in which the offset was not needed
-  (PowerClimate's own setpoint lay above the floor anyway) lowers it one step
-  again. Time with the setpoint held at the floor does not count: the pump only
-  ran that long thanks to the floor, and lowering it would bring the short
-  cycle back. The learned offset is kept across restarts.
-- Heating only, in every preset but Boost. It steps aside (and learns
-  nothing) while the room is less than 0.2 °C below the target or above it,
-  while the heat pump does not heat, and when PowerClimate turns it off. Near
-  the target the setpoint may then follow the room down: should the
-  compressor stop there, no harm is done, the room is warm enough. A run that
-  was already going when tracking began (after a restart) never counts.
-- In the comfort preset the learned offset is also the floor of the room
-  control.
-
-The HPx Mode sensor shows `anti_cycle_min_offset`,
-`compressor_running`, `compressor_last_run_minutes`,
-`anti_cycle_short_cycles` and `anti_cycle_floor_holding`.
-
-Turn it on per heat pump in the **Control behavior** section of its page. It
-is off for new heat pumps.
+- **How high**: 1 °C is enough for many air heat pumps. If the compressor still
+  stops while the heat pump is on and the room is near target, raise it by
+  0.5 °C; if it stays well above its lowest power there, lower it.
+- **Use it together with on/off control** of an air
+  heat pump. In mild weather even the lowest power can be more heat than the
+  room loses: the room then rises slowly to the top of the comfort band, where
+  PowerClimate turns the heat pump off.
+- **The comfort band is the trade-off**: a wider band (`Stall temperature
+  difference` below target, `Maximum overshoot` above it) means fewer starts, a
+  narrower one a steadier room. No setting gives both: below its lowest power a
+  heat pump can only run too warm or stop.
 
 ## Advanced Options
 
@@ -374,14 +334,14 @@ Fine-tune PowerClimate under **Settings → Devices & Services → PowerClimate 
 |--------|---------|-------|-------------|
 | Minimum temperature | 16.0 °C | 10–25 °C | Absolute minimum setpoint sent to any heat pump |
 | Maximum temperature | 30.0 °C | 20–35 °C | Absolute maximum setpoint sent to any heat pump |
-| Maximum overshoot | 0.5 °C | 0–5 °C | Room overshoot above target after which a water heat pump with on/off control may be turned off |
+| Maximum overshoot | 0.5 °C | 0–5 °C | Room overshoot above target after which a water heat pump with on/off control may be turned off; in comfort also the top of the band in which an air heat pump runs |
 | Assist timer duration | 300 s | 60–900 s | How long a condition must hold before PowerClimate acts |
 | Turn-on ETA threshold | 60 min | 5–600 min | Turn an assist on when the ETA exceeds this |
 | Turn-off ETA threshold | 15 min | 1–120 min | Turn an assist off when the ETA drops below this |
 | Minimum ON time | 20 min | 0–180 min | Anti-short-cycle: keep an assist on at least this long |
 | Minimum OFF time | 10 min | 0–180 min | Anti-short-cycle: keep an assist off at least this long |
 | Water temperature threshold | 40 °C | 30–55 °C | Turn an assist on when the water reaches this temperature |
-| Stall temperature difference | 0.5 °C | 0.1–2 °C | Temperature difference for stall detection |
+| Stall temperature difference | 0.5 °C | 0.1–2 °C | Temperature difference for stall detection; in comfort also how far below target an air heat pump turns on |
 
 The minimum must be below the maximum, and the off-threshold below the on-threshold.
 

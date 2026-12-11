@@ -69,7 +69,7 @@
               "device_temperature_sensor_entity_id": "Eigen temperatuursensor (optioneel)"
             },
             "data_description": {
-              "device_temperature_sensor_entity_id": "Vervangt de temperatuur die deze warmtepomp zelf meldt als zijn eigen temperatuur: de basis voor zijn offsets, anti-pendel en kamerregeling. Gebruik dit als de warmtepomp regelt op een temperatuur die zijn climate-entiteit niet laat zien, zoals de retourlucht van een airco. Hij mag hele graden melden die heen en weer springen: PowerClimate gebruikt bij verwarmen de hoogste waarde van de laatste 5 minuten (bij koelen de laagste). Laat leeg om de temperatuur van de climate-entiteit te gebruiken; zolang de sensor niet beschikbaar is, wordt die ook gebruikt."
+              "device_temperature_sensor_entity_id": "Vervangt de temperatuur die deze warmtepomp zelf meldt als zijn eigen temperatuur: de basis voor zijn offsets en kamerregeling. Gebruik dit als de warmtepomp regelt op een temperatuur die zijn climate-entiteit niet laat zien, zoals de retourlucht van een airco. Hij mag hele graden melden die heen en weer springen: PowerClimate gebruikt bij verwarmen de hoogste waarde van de laatste 5 minuten (bij koelen de laagste). Laat leeg om de temperatuur van de climate-entiteit te gebruiken; zolang de sensor niet beschikbaar is, wordt die ook gebruikt."
             }
           },
           "control": {
@@ -79,20 +79,14 @@
               "upper_setpoint_offset_heating": "Maximale duw boven eigen temperatuur — verwarmen (°C) (bovenste offset)",
               "allow_on_off_control": "PowerClimate mag het apparaat aan- en uitzetten",
               "room_control": "Kamerregeling (Comfort-preset)",
-              "room_control_ti_minutes": "Integratietijd kamerregeling",
-              "room_control_td_minutes": "Vooruitkijktijd kamerregeling",
-              "anti_cycle": "Anti-pendel",
-              "anti_cycle_power_threshold_w": "Anti-pendel: vermogensdrempel compressor"
+              "room_control_ti_minutes": "Integratietijd kamerregeling"
             },
             "data_description": {
-              "lower_setpoint_offset_heating": "Laagste setpoint = de temperatuur die deze warmtepomp meet + deze offset (-6 tot +3); het setpoint in minimaal-modus. Met anti-pendel aan kan de geleerde offset hem optillen.",
+              "lower_setpoint_offset_heating": "Laagste setpoint = de temperatuur die deze warmtepomp meet + deze offset (-6 tot +3); het setpoint in minimaal-modus. Met kamerregeling is dit de minimale duw: hoog genoeg (bijv. 1) houdt hij de compressor op laag vermogen draaiend zolang de warmtepomp aan staat.",
               "upper_setpoint_offset_heating": "Hoogste setpoint = de temperatuur die deze warmtepomp meet + deze offset (-3 tot +6), in elke preset, ook Boost. Begrenst hoe hard PowerClimate de warmtepomp duwt: een grote duw kan een hybride warmtepomp te vroeg gas laten bijstoken (sommige, zoals Quatt, hebben daar een eigen instelling voor), en een kleinere duw schiet minder door.",
               "allow_on_off_control": "Als dit aan staat, zet PowerClimate deze warmtepomp automatisch aan of uit wanneer het systeem dat nodig heeft.",
               "room_control": "In de Comfort-preset krijgt deze warmtepomp de kamerafwijking die PowerClimate meet, ten opzichte van de temperatuur die hij zelf meet, en stijgt het setpoint zolang een tekort aanhoudt, binnen de verwarmingsoffsets. Het integrerende deel stijgt niet verder zodra de aanvoer de watertemperatuurdrempel bereikt en daalt niet zolang een assist-pomp verwarmt; een stilstaande kamer schakelt een assist-pomp pas in als deze warmtepomp niet harder kan. De Comfort-preset verschijnt zodra een warmtepomp dit aan heeft.",
-              "room_control_ti_minutes": "Tijd waarin het integrerende deel de kamerafwijking nog eens toevoegt; korter duwt harder, langer is rustiger (standaard: 30 minuten).",
-              "room_control_td_minutes": "Hoe ver de kamerregeling vooruitkijkt: hij regelt op de kamertemperatuur die over deze tijd bij het huidige tempo verwacht wordt, en neemt dus al terug terwijl de kamer nog naar het doel stijgt. 0 zet het uit (standaard: 0 minuten).",
-              "anti_cycle": "Houdt de compressor draaiend in plaats van stoppen en weer starten. Een compressorrun korter dan 15 minuten verhoogt de minimale setpoint-offset van deze warmtepomp met 0,5 °C (hooguit 2 °C boven de onderste offset, nooit boven de bovenste offset); elke 2 uur onafgebroken draaien waarin het setpoint van PowerClimate toch al boven die bodem lag, verlaagt hem weer een stap (tijd waarin de bodem het setpoint vasthoudt telt niet). Het setpoint blijft dan minstens zoveel boven de temperatuur die de warmtepomp zelf meet. Alleen bij verwarmen, in elke preset behalve Boost; staat opzij zolang de kamer boven doel plus maximale overshoot is. Vraagt de vermogenssensor.",
-              "anti_cycle_power_threshold_w": "Vermogen (W) vanaf waar de compressor als draaiend telt, zoals de vermogenssensor het meet: boven het standby-vermogen, onder het laagste vermogen tijdens draaien (standaard: 100 W). Twee minuten eronder telt als stop."
+              "room_control_ti_minutes": "Tijd waarin het integrerende deel de kamerafwijking nog eens toevoegt; korter duwt harder, langer is rustiger (standaard: 30 minuten)."
             }
           }
         }
@@ -108,7 +102,7 @@
               "device_temperature_sensor_entity_id": "Eigen temperatuursensor (optioneel)"
             },
             "data_description": {
-              "device_temperature_sensor_entity_id": "Vervangt de temperatuur die deze warmtepomp zelf meldt als zijn eigen temperatuur: de basis voor zijn offsets, anti-pendel en kamerregeling. Gebruik dit als de warmtepomp regelt op een temperatuur die zijn climate-entiteit niet laat zien, zoals de retourlucht van een airco. Hij mag hele graden melden die heen en weer springen: PowerClimate gebruikt bij verwarmen de hoogste waarde van de laatste 5 minuten (bij koelen de laagste). Laat leeg om de temperatuur van de climate-entiteit te gebruiken; zolang de sensor niet beschikbaar is, wordt die ook gebruikt."
+              "device_temperature_sensor_entity_id": "Vervangt de temperatuur die deze warmtepomp zelf meldt als zijn eigen temperatuur: de basis voor zijn offsets en kamerregeling. Gebruik dit als de warmtepomp regelt op een temperatuur die zijn climate-entiteit niet laat zien, zoals de retourlucht van een airco. Hij mag hele graden melden die heen en weer springen: PowerClimate gebruikt bij verwarmen de hoogste waarde van de laatste 5 minuten (bij koelen de laagste). Laat leeg om de temperatuur van de climate-entiteit te gebruiken; zolang de sensor niet beschikbaar is, wordt die ook gebruikt."
             }
           },
           "heating": {
@@ -118,7 +112,7 @@
               "upper_setpoint_offset_heating": "Maximale duw boven eigen temperatuur — verwarmen (°C) (bovenste offset)"
             },
             "data_description": {
-              "lower_setpoint_offset_heating": "Laagste setpoint = de temperatuur die deze warmtepomp meet + deze offset (-6 tot +3); het setpoint in minimaal-modus. Met anti-pendel aan kan de geleerde offset hem optillen.",
+              "lower_setpoint_offset_heating": "Laagste setpoint = de temperatuur die deze warmtepomp meet + deze offset (-6 tot +3); het setpoint in minimaal-modus. Met kamerregeling is dit de minimale duw: hoog genoeg (bijv. 1) houdt hij de compressor op laag vermogen draaiend zolang de warmtepomp aan staat.",
               "upper_setpoint_offset_heating": "Hoogste setpoint = de temperatuur die deze warmtepomp meet + deze offset (-3 tot +6), in elke preset, ook Boost. Begrenst hoe hard PowerClimate de warmtepomp duwt: een grote duw kan een hybride warmtepomp te vroeg gas laten bijstoken (sommige, zoals Quatt, hebben daar een eigen instelling voor), en een kleinere duw schiet minder door."
             }
           },
@@ -138,20 +132,12 @@
             "data": {
               "allow_on_off_control": "PowerClimate mag het apparaat aan- en uitzetten",
               "room_control": "Kamerregeling (Comfort-preset)",
-              "room_control_ti_minutes": "Integratietijd kamerregeling",
-              "room_control_power_limit_w": "Vermogensgrens kamerregeling",
-              "room_control_td_minutes": "Vooruitkijktijd kamerregeling",
-              "anti_cycle": "Anti-pendel",
-              "anti_cycle_power_threshold_w": "Anti-pendel: vermogensdrempel compressor"
+              "room_control_ti_minutes": "Integratietijd kamerregeling"
             },
             "data_description": {
               "allow_on_off_control": "Als dit aan staat, zet PowerClimate deze warmtepomp automatisch aan of uit wanneer het systeem dat nodig heeft.",
               "room_control": "In de Comfort-preset krijgt deze warmtepomp de kamerafwijking die PowerClimate meet, ten opzichte van de temperatuur die hij zelf meet, en stijgt het setpoint zolang een tekort aanhoudt, binnen de verwarmingsoffsets. Alleen bij verwarmen. De Comfort-preset verschijnt zodra een warmtepomp dit aan heeft.",
-              "room_control_ti_minutes": "Tijd waarin het integrerende deel de kamerafwijking nog eens toevoegt; korter duwt harder, langer is rustiger (standaard: 10 minuten). Het integrerende deel begint opnieuw elke keer dat de pomp aangaat of uit minimaal terugkomt.",
-              "room_control_power_limit_w": "Vermogen (W) waarbij deze warmtepomp levert wat hij kan, zoals zijn vermogenssensor het meet, bijvoorbeeld net onder wat hij op vol vermogen trekt. Blijft het vermogen 2 minuten op of boven deze waarde, dan groeit het integrerende deel van de kamerregeling niet verder: een hoger setpoint geeft geen extra warmte. Leeg laten om hem te leren: het hoogste vermogen dat de warmtepomp vasthoudt terwijl de kamerregeling zo hard duwt als ze mag.",
-              "room_control_td_minutes": "Hoe ver de kamerregeling vooruitkijkt: hij regelt op de kamertemperatuur die over deze tijd bij het huidige tempo verwacht wordt, en neemt dus al terug terwijl de kamer nog naar het doel stijgt, in plaats van door te schieten. Ongeveer de tijd die de kamer nodig heeft om op deze warmtepomp te reageren. 0 zet het uit (standaard: 30 minuten).",
-              "anti_cycle": "Houdt de compressor draaiend in plaats van stoppen en weer starten. Een compressorrun korter dan 15 minuten verhoogt de minimale setpoint-offset van deze warmtepomp met 0,5 °C (hooguit 2 °C boven de onderste offset, nooit boven de bovenste offset); elke 2 uur onafgebroken draaien waarin het setpoint van PowerClimate toch al boven die bodem lag, verlaagt hem weer een stap (tijd waarin de bodem het setpoint vasthoudt telt niet). Het setpoint blijft dan minstens zoveel boven de temperatuur die de warmtepomp zelf meet. Alleen bij verwarmen, in elke preset behalve Boost; staat opzij zolang de kamer boven doel plus maximale overshoot is. Vraagt de vermogenssensor.",
-              "anti_cycle_power_threshold_w": "Vermogen (W) vanaf waar de compressor als draaiend telt, zoals de vermogenssensor het meet: boven het standby-vermogen, onder het laagste vermogen tijdens draaien (standaard: 100 W). Twee minuten eronder telt als stop."
+              "room_control_ti_minutes": "Tijd waarin het integrerende deel de kamerafwijking nog eens toevoegt; korter duwt harder, langer is rustiger (standaard: 10 minuten). Het integrerende deel begint opnieuw elke keer dat de pomp aangaat of uit minimaal terugkomt."
             }
           }
         }
@@ -252,7 +238,7 @@
               "device_temperature_sensor_entity_id": "Eigen temperatuursensor (optioneel)"
             },
             "data_description": {
-              "device_temperature_sensor_entity_id": "Vervangt de temperatuur die deze warmtepomp zelf meldt als zijn eigen temperatuur: de basis voor zijn offsets, anti-pendel en kamerregeling. Gebruik dit als de warmtepomp regelt op een temperatuur die zijn climate-entiteit niet laat zien, zoals de retourlucht van een airco. Hij mag hele graden melden die heen en weer springen: PowerClimate gebruikt bij verwarmen de hoogste waarde van de laatste 5 minuten (bij koelen de laagste). Laat leeg om de temperatuur van de climate-entiteit te gebruiken; zolang de sensor niet beschikbaar is, wordt die ook gebruikt."
+              "device_temperature_sensor_entity_id": "Vervangt de temperatuur die deze warmtepomp zelf meldt als zijn eigen temperatuur: de basis voor zijn offsets en kamerregeling. Gebruik dit als de warmtepomp regelt op een temperatuur die zijn climate-entiteit niet laat zien, zoals de retourlucht van een airco. Hij mag hele graden melden die heen en weer springen: PowerClimate gebruikt bij verwarmen de hoogste waarde van de laatste 5 minuten (bij koelen de laagste). Laat leeg om de temperatuur van de climate-entiteit te gebruiken; zolang de sensor niet beschikbaar is, wordt die ook gebruikt."
             }
           },
           "control": {
@@ -262,20 +248,14 @@
               "upper_setpoint_offset_heating": "Maximale duw boven eigen temperatuur — verwarmen (°C) (bovenste offset)",
               "allow_on_off_control": "PowerClimate mag het apparaat aan- en uitzetten",
               "room_control": "Kamerregeling (Comfort-preset)",
-              "room_control_ti_minutes": "Integratietijd kamerregeling",
-              "room_control_td_minutes": "Vooruitkijktijd kamerregeling",
-              "anti_cycle": "Anti-pendel",
-              "anti_cycle_power_threshold_w": "Anti-pendel: vermogensdrempel compressor"
+              "room_control_ti_minutes": "Integratietijd kamerregeling"
             },
             "data_description": {
-              "lower_setpoint_offset_heating": "Laagste setpoint = de temperatuur die deze warmtepomp meet + deze offset (-6 tot +3); het setpoint in minimaal-modus. Met anti-pendel aan kan de geleerde offset hem optillen.",
+              "lower_setpoint_offset_heating": "Laagste setpoint = de temperatuur die deze warmtepomp meet + deze offset (-6 tot +3); het setpoint in minimaal-modus. Met kamerregeling is dit de minimale duw: hoog genoeg (bijv. 1) houdt hij de compressor op laag vermogen draaiend zolang de warmtepomp aan staat.",
               "upper_setpoint_offset_heating": "Hoogste setpoint = de temperatuur die deze warmtepomp meet + deze offset (-3 tot +6), in elke preset, ook Boost. Begrenst hoe hard PowerClimate de warmtepomp duwt: een grote duw kan een hybride warmtepomp te vroeg gas laten bijstoken (sommige, zoals Quatt, hebben daar een eigen instelling voor), en een kleinere duw schiet minder door.",
               "allow_on_off_control": "Als dit aan staat, zet PowerClimate deze warmtepomp automatisch aan of uit wanneer het systeem dat nodig heeft.",
               "room_control": "In de Comfort-preset krijgt deze warmtepomp de kamerafwijking die PowerClimate meet, ten opzichte van de temperatuur die hij zelf meet, en stijgt het setpoint zolang een tekort aanhoudt, binnen de verwarmingsoffsets. Het integrerende deel stijgt niet verder zodra de aanvoer de watertemperatuurdrempel bereikt en daalt niet zolang een assist-pomp verwarmt; een stilstaande kamer schakelt een assist-pomp pas in als deze warmtepomp niet harder kan. De Comfort-preset verschijnt zodra een warmtepomp dit aan heeft.",
-              "room_control_ti_minutes": "Tijd waarin het integrerende deel de kamerafwijking nog eens toevoegt; korter duwt harder, langer is rustiger (standaard: 30 minuten).",
-              "room_control_td_minutes": "Hoe ver de kamerregeling vooruitkijkt: hij regelt op de kamertemperatuur die over deze tijd bij het huidige tempo verwacht wordt, en neemt dus al terug terwijl de kamer nog naar het doel stijgt. 0 zet het uit (standaard: 0 minuten).",
-              "anti_cycle": "Houdt de compressor draaiend in plaats van stoppen en weer starten. Een compressorrun korter dan 15 minuten verhoogt de minimale setpoint-offset van deze warmtepomp met 0,5 °C (hooguit 2 °C boven de onderste offset, nooit boven de bovenste offset); elke 2 uur onafgebroken draaien waarin het setpoint van PowerClimate toch al boven die bodem lag, verlaagt hem weer een stap (tijd waarin de bodem het setpoint vasthoudt telt niet). Het setpoint blijft dan minstens zoveel boven de temperatuur die de warmtepomp zelf meet. Alleen bij verwarmen, in elke preset behalve Boost; staat opzij zolang de kamer boven doel plus maximale overshoot is. Vraagt de vermogenssensor.",
-              "anti_cycle_power_threshold_w": "Vermogen (W) vanaf waar de compressor als draaiend telt, zoals de vermogenssensor het meet: boven het standby-vermogen, onder het laagste vermogen tijdens draaien (standaard: 100 W). Twee minuten eronder telt als stop."
+              "room_control_ti_minutes": "Tijd waarin het integrerende deel de kamerafwijking nog eens toevoegt; korter duwt harder, langer is rustiger (standaard: 30 minuten)."
             }
           }
         }
@@ -291,7 +271,7 @@
               "device_temperature_sensor_entity_id": "Eigen temperatuursensor (optioneel)"
             },
             "data_description": {
-              "device_temperature_sensor_entity_id": "Vervangt de temperatuur die deze warmtepomp zelf meldt als zijn eigen temperatuur: de basis voor zijn offsets, anti-pendel en kamerregeling. Gebruik dit als de warmtepomp regelt op een temperatuur die zijn climate-entiteit niet laat zien, zoals de retourlucht van een airco. Hij mag hele graden melden die heen en weer springen: PowerClimate gebruikt bij verwarmen de hoogste waarde van de laatste 5 minuten (bij koelen de laagste). Laat leeg om de temperatuur van de climate-entiteit te gebruiken; zolang de sensor niet beschikbaar is, wordt die ook gebruikt."
+              "device_temperature_sensor_entity_id": "Vervangt de temperatuur die deze warmtepomp zelf meldt als zijn eigen temperatuur: de basis voor zijn offsets en kamerregeling. Gebruik dit als de warmtepomp regelt op een temperatuur die zijn climate-entiteit niet laat zien, zoals de retourlucht van een airco. Hij mag hele graden melden die heen en weer springen: PowerClimate gebruikt bij verwarmen de hoogste waarde van de laatste 5 minuten (bij koelen de laagste). Laat leeg om de temperatuur van de climate-entiteit te gebruiken; zolang de sensor niet beschikbaar is, wordt die ook gebruikt."
             }
           },
           "heating": {
@@ -301,7 +281,7 @@
               "upper_setpoint_offset_heating": "Maximale duw boven eigen temperatuur — verwarmen (°C) (bovenste offset)"
             },
             "data_description": {
-              "lower_setpoint_offset_heating": "Laagste setpoint = de temperatuur die deze warmtepomp meet + deze offset (-6 tot +3); het setpoint in minimaal-modus. Met anti-pendel aan kan de geleerde offset hem optillen.",
+              "lower_setpoint_offset_heating": "Laagste setpoint = de temperatuur die deze warmtepomp meet + deze offset (-6 tot +3); het setpoint in minimaal-modus. Met kamerregeling is dit de minimale duw: hoog genoeg (bijv. 1) houdt hij de compressor op laag vermogen draaiend zolang de warmtepomp aan staat.",
               "upper_setpoint_offset_heating": "Hoogste setpoint = de temperatuur die deze warmtepomp meet + deze offset (-3 tot +6), in elke preset, ook Boost. Begrenst hoe hard PowerClimate de warmtepomp duwt: een grote duw kan een hybride warmtepomp te vroeg gas laten bijstoken (sommige, zoals Quatt, hebben daar een eigen instelling voor), en een kleinere duw schiet minder door."
             }
           },
@@ -321,20 +301,12 @@
             "data": {
               "allow_on_off_control": "PowerClimate mag het apparaat aan- en uitzetten",
               "room_control": "Kamerregeling (Comfort-preset)",
-              "room_control_ti_minutes": "Integratietijd kamerregeling",
-              "room_control_power_limit_w": "Vermogensgrens kamerregeling",
-              "room_control_td_minutes": "Vooruitkijktijd kamerregeling",
-              "anti_cycle": "Anti-pendel",
-              "anti_cycle_power_threshold_w": "Anti-pendel: vermogensdrempel compressor"
+              "room_control_ti_minutes": "Integratietijd kamerregeling"
             },
             "data_description": {
               "allow_on_off_control": "Als dit aan staat, zet PowerClimate deze warmtepomp automatisch aan of uit wanneer het systeem dat nodig heeft.",
               "room_control": "In de Comfort-preset krijgt deze warmtepomp de kamerafwijking die PowerClimate meet, ten opzichte van de temperatuur die hij zelf meet, en stijgt het setpoint zolang een tekort aanhoudt, binnen de verwarmingsoffsets. Alleen bij verwarmen. De Comfort-preset verschijnt zodra een warmtepomp dit aan heeft.",
-              "room_control_ti_minutes": "Tijd waarin het integrerende deel de kamerafwijking nog eens toevoegt; korter duwt harder, langer is rustiger (standaard: 10 minuten). Het integrerende deel begint opnieuw elke keer dat de pomp aangaat of uit minimaal terugkomt.",
-              "room_control_power_limit_w": "Vermogen (W) waarbij deze warmtepomp levert wat hij kan, zoals zijn vermogenssensor het meet, bijvoorbeeld net onder wat hij op vol vermogen trekt. Blijft het vermogen 2 minuten op of boven deze waarde, dan groeit het integrerende deel van de kamerregeling niet verder: een hoger setpoint geeft geen extra warmte. Leeg laten om hem te leren: het hoogste vermogen dat de warmtepomp vasthoudt terwijl de kamerregeling zo hard duwt als ze mag.",
-              "room_control_td_minutes": "Hoe ver de kamerregeling vooruitkijkt: hij regelt op de kamertemperatuur die over deze tijd bij het huidige tempo verwacht wordt, en neemt dus al terug terwijl de kamer nog naar het doel stijgt, in plaats van door te schieten. Ongeveer de tijd die de kamer nodig heeft om op deze warmtepomp te reageren. 0 zet het uit (standaard: 30 minuten).",
-              "anti_cycle": "Houdt de compressor draaiend in plaats van stoppen en weer starten. Een compressorrun korter dan 15 minuten verhoogt de minimale setpoint-offset van deze warmtepomp met 0,5 °C (hooguit 2 °C boven de onderste offset, nooit boven de bovenste offset); elke 2 uur onafgebroken draaien waarin het setpoint van PowerClimate toch al boven die bodem lag, verlaagt hem weer een stap (tijd waarin de bodem het setpoint vasthoudt telt niet). Het setpoint blijft dan minstens zoveel boven de temperatuur die de warmtepomp zelf meet. Alleen bij verwarmen, in elke preset behalve Boost; staat opzij zolang de kamer boven doel plus maximale overshoot is. Vraagt de vermogenssensor.",
-              "anti_cycle_power_threshold_w": "Vermogen (W) vanaf waar de compressor als draaiend telt, zoals de vermogenssensor het meet: boven het standby-vermogen, onder het laagste vermogen tijdens draaien (standaard: 100 W). Twee minuten eronder telt als stop."
+              "room_control_ti_minutes": "Tijd waarin het integrerende deel de kamerafwijking nog eens toevoegt; korter duwt harder, langer is rustiger (standaard: 10 minuten). Het integrerende deel begint opnieuw elke keer dat de pomp aangaat of uit minimaal terugkomt."
             }
           }
         }
@@ -353,7 +325,7 @@
             "data_description": {
               "min_setpoint_override": "Absolute minimumtemperatuur die naar een pomp wordt gestuurd (standaard: 16°C).",
               "max_setpoint_override": "Absolute maximumtemperatuur die naar een pomp wordt gestuurd (standaard: 30°C).",
-              "maximum_overshoot": "Maximaal toegestane doorschot boven de doeltemperatuur."
+              "maximum_overshoot": "Maximaal toegestane doorschot boven de doeltemperatuur. In de Comfort-preset gaat een lucht-warmtepomp met kamerregeling hier uit."
             }
           },
           "assist": {
@@ -374,7 +346,7 @@
               "assist_min_on_minutes": "Houd assist-pompen minstens zo lang aan (standaard: 20 minuten).",
               "assist_min_off_minutes": "Houd assist-pompen minstens zo lang uit (standaard: 10 minuten).",
               "assist_water_temp_threshold": "Zet assist-pompen aan als het water deze temperatuur bereikt (standaard: 40°C).",
-              "assist_stall_temp_delta": "Drempel voor het temperatuurverschil waarbij stilstand wordt gedetecteerd (standaard: 0,5°C)."
+              "assist_stall_temp_delta": "Drempel voor het temperatuurverschil waarbij stilstand wordt gedetecteerd (standaard: 0,5°C). In de Comfort-preset gaat een lucht-warmtepomp met kamerregeling zoveel onder de doeltemperatuur aan."
             }
           }
         }

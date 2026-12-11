@@ -1,5 +1,7 @@
 """Tests for PowerClimate assist conditions."""
 
+import pytest
+
 from custom_components.powerclimate.assist_conditions import (
     AssistConditionChecker,
     ConditionResult,
@@ -15,11 +17,13 @@ class MockConfig:
         assist_off_eta_threshold_minutes: float = 15.0,
         assist_water_temp_threshold: float = 35.0,
         assist_stall_temp_delta: float = 0.5,
+        maximum_overshoot: float = 0.5,
     ):
         self.assist_on_eta_threshold_minutes = assist_on_eta_threshold_minutes
         self.assist_off_eta_threshold_minutes = assist_off_eta_threshold_minutes
         self.assist_water_temp_threshold = assist_water_temp_threshold
         self.assist_stall_temp_delta = assist_stall_temp_delta
+        self.maximum_overshoot = maximum_overshoot
 
 
 class TestConditionResult:
@@ -321,7 +325,7 @@ class TestAssistConditionChecker:
         assert result.met is False
 
     def test_eta_low_does_not_count_with_room_control(self):
-        """With room control the pump slows down near target instead of stopping."""
+        """With room control only the top of the band turns the pump off."""
         checker = AssistConditionChecker(MockConfig(assist_off_eta_threshold_minutes=15))
 
         result = checker.check_off_conditions(
@@ -333,27 +337,6 @@ class TestAssistConditionChecker:
         )
 
         assert result.met is False
-
-    def test_overshoot_counts_with_room_control_only_well_above_target(self):
-        checker = AssistConditionChecker(MockConfig())
-
-        at_target = checker.check_off_conditions(
-            room_temp=21.9,
-            target_temp=21.5,
-            room_eta_minutes=None,
-            room_derivative=0.5,
-            room_control=True,
-        )
-        well_above = checker.check_off_conditions(
-            room_temp=22.0,
-            target_temp=21.5,
-            room_eta_minutes=None,
-            room_derivative=0.5,
-            room_control=True,
-        )
-
-        assert not at_target.met
-        assert well_above.name == "overshoot"
 
     def test_stalled_at_target_does_not_count_with_room_control(self):
         checker = AssistConditionChecker(MockConfig())
@@ -368,20 +351,42 @@ class TestAssistConditionChecker:
 
         assert not result.met
 
-    def test_room_control_starts_as_soon_as_the_room_is_below_target(self):
-        checker = AssistConditionChecker(MockConfig())
+    @pytest.mark.parametrize("room, turns_on", [(21.2, True), (21.3, False), (21.5, False)])
+    @pytest.mark.parametrize("derivative", [-0.5, 1.5, None])
+    def test_room_control_turns_on_below_the_band(self, room, turns_on, derivative):
+        """Stall delta 0.2 below target, whatever the trend, ETA or water."""
+        checker = AssistConditionChecker(MockConfig(assist_stall_temp_delta=0.2))
 
-        with_room_control = checker.check_on_conditions(
-            room_temp=21.4, target_temp=21.5, room_eta_minutes=None,
-            water_temp=None, room_derivative=-0.5, room_control=True,
-        )
-        without = checker.check_on_conditions(
-            room_temp=21.4, target_temp=21.5, room_eta_minutes=None,
-            water_temp=None, room_derivative=-0.5,
+        result = checker.check_on_conditions(
+            room_temp=room, target_temp=21.5, room_eta_minutes=90.0,
+            water_temp=60.0, room_derivative=derivative, room_control=True,
         )
 
-        assert with_room_control.name == "stalled_below_target"
-        assert not without.met
+        assert result.met is turns_on
+        assert result.name == ("stalled_below_target" if turns_on else "")
+
+    def test_room_control_lets_the_water_heat_pump_push_first(self):
+        checker = AssistConditionChecker(MockConfig(assist_stall_temp_delta=0.2))
+
+        result = checker.check_on_conditions(
+            room_temp=21.0, target_temp=21.5, room_eta_minutes=None,
+            water_temp=None, room_derivative=-0.5, water_at_limit=False, room_control=True,
+        )
+
+        assert result.met is False
+
+    @pytest.mark.parametrize("room, turns_off", [(21.5, False), (21.7, False), (21.9, True)])
+    def test_room_control_turns_off_above_the_band(self, room, turns_off):
+        """Target plus the maximum overshoot."""
+        checker = AssistConditionChecker(MockConfig(maximum_overshoot=0.3))
+
+        result = checker.check_off_conditions(
+            room_temp=room, target_temp=21.5, room_eta_minutes=5.0,
+            room_derivative=-0.5, room_control=True,
+        )
+
+        assert result.met is turns_off
+        assert result.name == ("overshoot" if turns_off else "")
 
     # --- Priority Tests ---
 

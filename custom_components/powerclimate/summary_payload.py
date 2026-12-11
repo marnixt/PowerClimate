@@ -81,58 +81,38 @@ def build_supply_pi_summary(
 def build_room_pi_summary(
     *,
     result: PIResult | None = None,
-    error: float | None = None,
-    d_term: float = 0.0,
     correction: float | None = None,
     supply_hot: bool = False,
     assist_running: bool = False,
-    power_limited: bool = False,
-    power_ceiling_w: float | None = None,
     at_limit: bool = False,
-    ramp_limited: bool = False,
 ) -> dict[str, Any]:
     """Build diagnostics for one heat pump's room control.
 
     Args:
         result: Outcome of the last controller update; None while the
-            controller is not running. The controller works on the expected
-            error, so its proportional term holds the derivative part too.
-        error: The measured room error (target - room); defaults to the
-            controller's error.
-        d_term: The derivative part (the expected minus the measured error).
+            controller is not running.
         correction: Correction applied to the device temperature.
         supply_hot: True when the supply has reached the assist water
             threshold (water heat pump; the integral does not grow).
         assist_running: True while an assist pump heats (water heat pump;
             the integral does not shrink).
-        power_limited: True when the power has stayed at the power limit
-            (air heat pump; the integral does not grow).
-        power_ceiling_w: The learned power ceiling (air heat pump).
         at_limit: True when the heat pump cannot push harder.
-        ramp_limited: True when the setpoint rises no faster than the ramp
-            allows (assist pump starting gently).
     """
 
     def rounded(value: float | None) -> float | None:
         return round(value, 2) if value is not None else None
 
     active = result is not None
-    if active and error is None:
-        error = result.error
     return {
         "room_pi_active": active,
-        "room_pi_error": rounded(error) if active else None,
-        "room_pi_p": rounded(result.p_term - d_term) if active else None,
-        "room_pi_d": rounded(d_term) if active else None,
+        "room_pi_error": rounded(result.error) if active else None,
+        "room_pi_p": rounded(result.p_term) if active else None,
         "room_pi_i": rounded(result.i_term) if active else None,
         "room_pi_correction": rounded(correction) if active else None,
         "room_pi_integrating": result.integrating if active else None,
         "room_pi_supply_hot": supply_hot if active else None,
         "room_pi_assist_running": assist_running if active else None,
-        "room_pi_power_limited": power_limited if active else None,
-        "room_pi_power_ceiling_w": rounded(power_ceiling_w) if active else None,
         "room_pi_at_limit": at_limit if active else None,
-        "room_pi_ramp_limited": ramp_limited if active else None,
     }
 
 
@@ -147,7 +127,6 @@ def build_hp_status(
     hp_modes: Mapping[str, str],
     assist_status: Callable[[str], dict[str, Any]],
     room_status: Callable[[str], dict[str, Any] | None] = lambda _entity_id: None,
-    anti_cycle_status: Callable[[str], dict[str, Any]] = lambda _entity_id: {},
 ) -> list[dict[str, Any]]:
     """Build the per-heat-pump status list.
 
@@ -162,7 +141,6 @@ def build_hp_status(
         assist_status: Returns assist timer info for an air heat pump.
         room_status: Returns a heat pump's room control diagnostics, or
             None without a controller.
-        anti_cycle_status: Returns a heat pump's anti-cycling status.
     """
     status: list[dict[str, Any]] = []
 
@@ -203,7 +181,6 @@ def build_hp_status(
             ),
             "energy": safe_float(payload.get("energy")),
             "room_control": room_status(entity_id) or build_room_pi_summary(),
-            **anti_cycle_status(entity_id),
         }
 
         if not is_water:

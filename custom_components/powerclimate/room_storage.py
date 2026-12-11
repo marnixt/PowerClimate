@@ -11,10 +11,6 @@ another target (a night setback, say) would overshoot the room.
 
 The proportional part needs no storage: it follows from the room error on
 every update.
-
-The learned power ceiling of each air heat pump and the learned anti-cycling
-offset of each heat pump are stored too. They belong to the device, not to one
-warm-up, so they are kept regardless of age.
 """
 
 from __future__ import annotations
@@ -102,7 +98,7 @@ class RoomStorage:
         self._next_save = 0.0
 
     async def async_load(self) -> RoomState:
-        """Return the stored integrals and power ceilings."""
+        """Return the stored integrals."""
         state = RoomState()
         try:
             data = await self._store.async_load()
@@ -115,18 +111,6 @@ class RoomStorage:
             snapshot = RoomSnapshot.from_dict(item) if isinstance(item, dict) else None
             if snapshot is not None:
                 state.rooms[entity_id] = snapshot
-        for entity_id, watts in (data.get("power_ceilings") or {}).items():
-            try:
-                value = float(watts)
-            except (TypeError, ValueError):
-                continue
-            if value > 0:
-                state.power_ceilings[entity_id] = value
-        for entity_id, offset in (data.get("anti_cycle_offsets") or {}).items():
-            try:
-                state.anti_cycle_offsets[entity_id] = float(offset)
-            except (TypeError, ValueError):
-                continue
         return state
 
     async def async_save(self, state: RoomState) -> None:
@@ -156,16 +140,12 @@ class RoomStorage:
 
 @dataclass
 class RoomState:
-    """Everything stored by entity ID: integrals, power ceilings, anti-cycling offsets."""
+    """Everything stored by entity ID: the integrals."""
 
     rooms: dict[str, RoomSnapshot] = field(default_factory=dict)
-    power_ceilings: dict[str, float] = field(default_factory=dict)
-    anti_cycle_offsets: dict[str, float] = field(default_factory=dict)
 
 
 def _serialize(state: RoomState) -> dict[str, Any]:
     return {
         "rooms": {entity_id: s.to_dict() for entity_id, s in state.rooms.items()},
-        "power_ceilings": dict(state.power_ceilings),
-        "anti_cycle_offsets": dict(state.anti_cycle_offsets),
     }

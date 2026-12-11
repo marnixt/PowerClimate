@@ -13,7 +13,7 @@ per apparaat. De release notes staan in de [CHANGELOG](../CHANGELOG.md).
 - **Meerdere warmtepompen samen**: één virtuele thermostaat stuurt een optionele waterwarmtepomp en een willekeurig aantal luchtwarmtepompen (assists).
 - **Offsets en grenzen**: onder- en bovenoffsets per apparaat voor verwarmen en koelen, en een globaal minimum en maximum setpoint.
 - **Assists handmatig of automatisch aan/uit**: optionele timers en bescherming tegen pendelen.
-- **Anti-pendel per warmtepomp**: een geleerde minimale setpoint-offset houdt de compressor draaiend in plaats van stoppen en weer starten.
+- **Rustig draaien**: een minimale duw per warmtepomp houdt de compressor op laag vermogen draaiend in plaats van stoppen en weer starten.
 - **Presets**: `none`, `boost`, `away`, `main only` en `supply advice`.
 - **Doel volgen van thermostaat**: setpointwijzigingen op gekozen thermostaten (schema, app of knoppen) worden het doel van PowerClimate; alleen in die richting, en hun HVAC aan/uit wordt genegeerd.
 - **Rol per warmtepomp**: *Gestuurd* (PowerClimate stuurt setpoints en standen) of *Alleen meten* (PowerClimate stuurt niets en gebruikt alleen de metingen).
@@ -56,8 +56,8 @@ Kopieer de map `custom_components/powerclimate/` naar `config/custom_components/
 Offsets zijn relatief ten opzichte van de temperatuur die de warmtepomp zelf
 meet. De onderste verwarmingsoffset loopt van −6 tot +3 °C en de bovenste van
 −3 tot +6 °C (bij koelen hetzelfde). Stel de onderste verwarmingsoffset zo in
-dat de warmtepomp bijna, maar niet helemaal stopt; met
-[anti-pendel](#anti-pendel-compressor) aan tilt PowerClimate hem op waar nodig.
+dat de warmtepomp bijna, maar niet helemaal stopt: dit is de
+[minimale duw](#minimale-duw-geen-korte-runs).
 De bovenste verwarmingsoffset (**Maximale duw boven eigen temperatuur**)
 begrenst hoe hard PowerClimate een warmtepomp duwt, in elke preset: een grote
 duw kan een hybride warmtepomp te vroeg gas laten bijstoken (sommige, zoals
@@ -247,25 +247,17 @@ een afwijking om op te reageren: hij draait rustig terwijl de kamer onder het
 doel blijft. Kamerregeling past het setpoint aan van elke warmtepomp die
 meedoet, in de preset `comfort` (verwarmen):
 
-- **Setpoint**: apparaattemperatuur + (kamerdoel − verwachte
-  kamertemperatuur) + integraal. Het eerste deel geeft de kamerafwijking die
+- **Setpoint**: apparaattemperatuur + (kamerdoel − kamertemperatuur) +
+  integraal. Het eerste deel geeft de kamerafwijking die
   PowerClimate meet één op één door.
-- **Vooruitkijken** (vooruitkijktijd, standaard 30 minuten voor een
-  luchtwarmtepomp, uit voor de waterwarmtepomp): de verwachte
-  kamertemperatuur is de kamertemperatuur plus het huidige tempo over de
-  vooruitkijktijd, hooguit 1 °C ernaast. Warmt de kamer snel op, dan neemt de
-  regeling al terug en begint de integraal te krimpen voordat de kamer het
-  doel haalt, zodat een duw uit een lange opwarming niet doorschiet. In een
-  stabiele kamer zijn verwacht en gemeten gelijk en verandert er niets.
-  Ongeveer de tijd die de kamer nodig heeft om op de warmtepomp te reageren;
-  0 zet het uit.
-- **Integraal**: groeit zolang de verwachte kamer onder het doel zit en krimpt
+- **Integraal**: groeit zolang de kamer onder het doel zit en krimpt
   zolang hij erboven zit, met de afwijking per integratietijd (standaard 30
   minuten voor de waterwarmtepomp, 10 minuten voor een luchtwarmtepomp). Een
   tekort van 0,3 °C voegt bij 30 minuten zo'n 0,6 °C per uur toe.
 - **Grenzen**: de uitkomst blijft binnen de verwarmingsoffsets van het
   apparaat en het globale minimum/maximum. Staat het setpoint op de bovenste
-  offset, dan groeit de integraal niet verder.
+  offset, dan groeit de integraal niet verder; op de onderste krimpt hij niet
+  verder.
 - **Doorschot**: boven doel + `Maximale doorschot` gaat het setpoint naar de
   onderste offset.
 - **Start**: de integraal begint op nul, dus het eerste setpoint is de
@@ -289,36 +281,22 @@ Alleen voor de waterwarmtepomp:
   assist uit, dan houdt de waterwarmtepomp zijn duw vast.
 - **Stilstaande kamer**: de assist-conditie *stilstand onder het doel* wacht
   tot de waterwarmtepomp niet harder kan (setpoint op de bovenste offset, of
-  aanvoer op de drempel). De ETA- en watertemperatuurcondities veranderen niet.
+  aanvoer op de drempel). De ETA- en watertemperatuurcondities veranderen
+  niet voor een assist zonder kamerregeling.
 
 Alleen voor luchtwarmtepompen:
 
-- **Op vol vermogen**: blijft het vermogen van de pomp 2 minuten op zijn
-  maximum, dan groeit de integraal niet verder: een hoger setpoint geeft geen
-  extra warmte, en de opgebouwde duw zou later alleen weer moeten afbouwen.
-  Afbouwen kan wel, en de kamerafwijking blijft doorwerken. Het maximum wordt
-  geleerd: het vermogen dat de pomp vasthoudt terwijl de kamerregeling hem
-  tot de bovenste offset duwt, direct verhoogd als de pomp meer blijkt te
-  trekken en in zo'n uur verlaagd als hij daar minder blijft trekken. Het telt
-  vanaf 95% daarvan en blijft bewaard bij een herstart. Zolang de pomp nog
-  nooit zo hard is geduwd, begrenst alleen de bovenste offset de integraal.
-  Vul **Vermogensgrens kamerregeling** in voor een vaste waarde.
-- **Blijft in comfort**: de pomp blijft in comfort op het doel en terwijl
-  zijn uit-timer loopt; hij valt niet meer terug naar minimaal. Zet
-  [anti-pendel](#anti-pendel-compressor) aan om te voorkomen dat zijn
-  compressor bij het doel stopt en weer start: de geleerde offset wordt dan
-  de ondergrens van de kamerregeling, en de integraal neemt niet af zolang het
-  setpoint op die ondergrens zit.
-- **Start rustig**: het setpoint stijgt hooguit 0,1 °C per minuut (0,5 °C in
-  5 minuten), vanaf de ondergrens. De integraal groeit niet zolang de
-  opbouw het setpoint tegenhoudt. Een regeling die verdergaat met een
-  bewaarde integraal bouwt op vanaf het huidige setpoint van de pomp.
-- **Aan en uit met aan/uit-regeling**: de pomp gaat aan zodra de kamer onder
-  het doel zit en niet opwarmt (zonder stilstandverschil), en gaat pas uit
-  als de kamer 0,5 °C boven het doel zit. *ETA onder de uit-drempel* en
-  *Stilstand op het doel* zetten hem niet uit. De timers en de minimale aan-
-  en uit-tijd gelden nog wel. Zonder aan/uit-regeling zet niets de pomp uit;
-  de kamerregeling draait hem dan terug tot zijn onderste offset.
+- **Blijft in comfort**: de pomp blijft in comfort op het doel en terwijl zijn
+  uit-timer loopt; hij valt niet terug naar minimaal. Zijn setpoint komt nooit
+  onder de [minimale duw](#minimale-duw-geen-korte-runs).
+- **Aan en uit met aan/uit-regeling**: de pomp gaat aan als de kamer meer dan
+  het `Temperatuurverschil voor stilstand` onder het doel zit, en uit op doel +
+  `Maximale doorschot` (beide onder Geavanceerde opties). Binnen die band blijft
+  hij zoals hij is. Doet de waterwarmtepomp ook mee in comfort, dan wacht de
+  assist eerst tot die niet harder kan. De condities voor ETA,
+  watertemperatuur en stilstand op het doel tellen niet mee. De timers en de
+  minimale aan- en uit-tijd gelden nog wel. Zonder aan/uit-regeling zet niets
+  de pomp uit; de kamerregeling draait hem dan terug tot zijn onderste offset.
 - Heeft de pomp 5 minuten uit gestaan, dan begint zijn
   integraal opnieuw zodra hij weer comfort draait. Een kortere periode
   (bijvoorbeeld een sensor die bij het opstarten even wegvalt) laat de
@@ -335,49 +313,32 @@ voor hem).
 
 Zet het per warmtepomp aan onder **Configureren → Instellingen wijzigen**, in de
 sectie **Regelgedrag** van de pagina van de warmtepomp (**Kamerregeling
-(Comfort-preset)**, **Integratietijd kamerregeling** en **Vooruitkijktijd
-kamerregeling**, en voor een luchtwarmtepomp **Vermogensgrens
-kamerregeling**). Bij nieuwe warmtepompen staat het uit. De preset `comfort`
+(Comfort-preset)** en **Integratietijd kamerregeling**). Bij nieuwe warmtepompen staat het uit. De preset `comfort`
 verschijnt zodra een warmtepomp het aan heeft. Elke warmtepomp heeft een
 sensor **HPx kamercorrectie** met de correctie (setpoint min
-apparaattemperatuur), en de afwijking, het P-, D- en I-deel, of het vermogen
-op zijn maximum zit, het geleerde maximum en of de warmtepomp aan zijn grens
-zit als attributen, zodat je de regelaar in een grafiek kunt volgen.
+apparaattemperatuur), en de afwijking, het P- en I-deel en of de warmtepomp
+aan zijn grens zit als attributen, zodat je de regelaar in een grafiek kunt volgen.
 
-### Anti-pendel (compressor)
+### Minimale duw (geen korte runs)
 
 Een warmtepomp die aan staat maar zijn setpoint bereikt, zet zijn compressor
 stil en start hem minuten later weer: hij pendelt. PowerClimate kan hem alleen
-via het setpoint sturen, dus met **Anti-pendel** aan leert het per warmtepomp
-een minimale offset en houdt het setpoint minstens zoveel boven de temperatuur
-die de warmtepomp zelf meet, zodat de compressor in plaats daarvan langzaam
-blijft draaien.
+via het setpoint sturen, dus is de **onderste verwarmingsoffset** de minimale
+duw: het setpoint blijft minstens zoveel boven de temperatuur die de warmtepomp
+meet, en de compressor draait op laag vermogen door zolang de warmtepomp aan
+staat.
 
-- De compressor telt als draaiend zolang de vermogenssensor minstens de
-  **Anti-pendel: vermogensdrempel compressor** meet (standaard 100 W: boven
-  standby, onder het laagste vermogen tijdens draaien). Twee minuten eronder
-  is een stop.
-- Een run korter dan 15 minuten verhoogt de minimale offset met 0,5 °C, tot
-  hooguit 2 °C boven de onderste verwarmingsoffset en nooit boven de bovenste.
-- Elke 2 uur onafgebroken draaien waarin de offset niet nodig was (het eigen
-  setpoint van PowerClimate lag toch al boven de bodem) verlaagt hem weer een
-  stap. Tijd waarin de bodem het setpoint vasthoudt telt niet: de pomp draaide
-  alleen zo lang dankzij de bodem, en verlagen zou de korte cyclus terugbrengen. De geleerde offset blijft bewaard na een herstart.
-- Alleen bij verwarmen, in elke preset behalve Boost. Hij staat opzij (en
-  leert niets) zolang de kamer minder dan 0,2 °C onder het doel of erboven
-  zit, zolang de warmtepomp niet verwarmt en wanneer PowerClimate hem uitzet.
-  Vlak bij het doel mag het setpoint dan met de kamer mee omlaag: stopt de
-  compressor daar, dan is dat geen probleem, de kamer is warm genoeg. Een run
-  die al liep toen het volgen begon (na een herstart) telt nooit.
-- In de preset comfort is de geleerde offset ook de ondergrens van de
-  kamerregeling.
-
-De sensor HPx Mode toont `anti_cycle_min_offset`,
-`compressor_running`, `compressor_last_run_minutes`,
-`anti_cycle_short_cycles` en `anti_cycle_floor_holding`.
-
-Zet het per warmtepomp aan in de sectie **Regelgedrag** van de pagina van de
-warmtepomp. Bij nieuwe warmtepompen staat het uit.
+- **Hoe hoog**: voor veel luchtwarmtepompen is 1 °C genoeg. Stopt de compressor
+  nog terwijl de warmtepomp aan staat en de kamer rond het doel is, verhoog hem
+  dan met 0,5 °C; blijft hij daar ruim boven zijn laagste vermogen, verlaag hem.
+- **Gebruik hem samen met aan/uit-regeling** van een luchtwarmtepomp. Bij zacht
+  weer kan zelfs het laagste vermogen meer warmte geven dan de kamer verliest:
+  de kamer stijgt dan langzaam tot de bovenkant van de comfortband, waar
+  PowerClimate de warmtepomp uitzet.
+- **De comfortband is de afweging**: een bredere band (`Temperatuurverschil voor
+  stilstand` onder het doel, `Maximale doorschot` erboven) geeft minder starts,
+  een smallere een stabielere kamer. Geen instelling geeft allebei: onder zijn
+  laagste vermogen kan een warmtepomp alleen te warm stoken of stoppen.
 
 ## Geavanceerde opties
 
@@ -389,14 +350,14 @@ Stem PowerClimate af via **Instellingen → Apparaten & diensten → PowerClimat
 |-------|-----------|--------|--------------|
 | Minimumtemperatuur | 16,0 °C | 10–25 °C | Absoluut minimum setpoint dat naar een warmtepomp gaat |
 | Maximumtemperatuur | 30,0 °C | 20–35 °C | Absoluut maximum setpoint dat naar een warmtepomp gaat |
-| Maximale doorschot | 0,5 °C | 0–5 °C | Doorschot boven het doel waarna een waterwarmtepomp met aan/uit-controle uit mag |
+| Maximale doorschot | 0,5 °C | 0–5 °C | Doorschot boven het doel waarna een waterwarmtepomp met aan/uit-controle uit mag; in comfort ook de bovenkant van de band waarin een luchtwarmtepomp draait |
 | Duur assist-timer | 300 s | 60–900 s | Hoe lang een conditie moet gelden voordat PowerClimate schakelt |
 | ETA-drempel inschakelen | 60 min | 5–600 min | Zet een assist aan als de ETA hierboven komt |
 | ETA-drempel uitschakelen | 15 min | 1–120 min | Zet een assist uit als de ETA hieronder komt |
 | Minimale AAN-tijd | 20 min | 0–180 min | Tegen pendelen: houd een assist minstens zo lang aan |
 | Minimale UIT-tijd | 10 min | 0–180 min | Tegen pendelen: houd een assist minstens zo lang uit |
 | Watertemperatuurdrempel | 40 °C | 30–55 °C | Zet een assist aan als het water deze temperatuur haalt |
-| Temperatuurverschil voor stilstand | 0,5 °C | 0,1–2 °C | Temperatuurverschil voor stilstanddetectie |
+| Temperatuurverschil voor stilstand | 0,5 °C | 0,1–2 °C | Temperatuurverschil voor stilstanddetectie; in comfort ook hoe ver onder het doel een luchtwarmtepomp aangaat |
 
 Het minimum moet onder het maximum liggen, en de uit-drempel onder de aan-drempel.
 

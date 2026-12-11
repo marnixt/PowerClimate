@@ -30,11 +30,9 @@ from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import staging
-from .anti_cycle import AntiCycle
 from .assist_controller import AssistPumpController
 from .config_accessor import ConfigAccessor
 from .const import (
-    ANTI_CYCLE_NEAR_TARGET_MARGIN,
     CONF_ALLOW_ON_OFF_CONTROL,
     CONF_CLIMATE_ENTITY,
     CONF_ROOM_SENSOR_VALUES,
@@ -42,7 +40,6 @@ from .const import (
     COORDINATOR,
     DEFAULT_TARGET_TEMPERATURE,
     DOMAIN,
-    FLOAT_COMPARISON_EPSILON,
     MODE_BOOST,
     MODE_COMFORT,
     MODE_OBSERVE,
@@ -53,7 +50,6 @@ from .const import (
     PRESET_MAIN_ONLY,
     PRESET_NONE,
     PRESET_SUPPLY_ADVICE,
-    ROOM_CONTROL_ASSIST_RAMP_PER_MINUTE,
     ROOM_CONTROL_RESET_DELAY_SECONDS,
     TEMPERATURE_CHANGE_THRESHOLD,
 )
@@ -63,7 +59,6 @@ from .helpers import (
     summary_signal,
 )
 from .mode_targets import SetpointLimits, calculate_mode_target
-from .power_ceiling import PowerCeiling
 from .room_control import RoomController
 from .room_storage import RoomSnapshot, RoomState, RoomStorage
 from .summary_payload import build_hp_status, build_supply_advice_summary
@@ -157,13 +152,6 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
         self._room_snapshots: dict[str, RoomSnapshot] = {}
         # When each heat pump left comfort (see _leave_room).
         self._out_of_comfort_since: dict[str, datetime] = {}
-        # Learned maximum power per air heat pump; kept while the entity
-        # lives, whatever its room controller does, and stored.
-        self._power_ceilings: dict[str, PowerCeiling] = {}
-        # Learned anti-cycling offset per heat pump (stored), and the pumps
-        # whose compressor was tracked in the current staging pass.
-        self._anti_cycles: dict[str, AntiCycle] = {}
-        self._anti_cycle_seen: set[str] = set()
         # Heat pumps PowerClimate only reads never get a command, whatever
         # part of the staging asks for one.
         self._commands = DeviceCommander(
@@ -241,13 +229,6 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
 
         # From here on nothing is awaited until the state is back.
         self._room_snapshots = stored.rooms
-        self._power_ceilings = {
-            entity_id: PowerCeiling(watts) for entity_id, watts in stored.power_ceilings.items()
-        }
-        self._anti_cycles = {
-            entity_id: AntiCycle(offset)
-            for entity_id, offset in stored.anti_cycle_offsets.items()
-        }
         if last_state is not None:
             # Restore HVAC mode (the climate entity state IS the hvac_mode)
             restored_hvac = last_state.state
@@ -417,9 +398,7 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
         self._supply.clear_summary()
         for controller in self._rooms.values():
             controller.clear_summary()
-        self._anti_cycle_seen = set()
         if self._attr_preset_mode == PRESET_BOOST:
-            self._end_anti_cycle_pass()
             await self._apply_boost_mode()
             return
         if (
@@ -473,8 +452,6 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
             )
             if air_mode:
                 mode = air_mode
-
-        self._end_anti_cycle_pass()
 
         # Sync devices and state
         await self._sync_devices(devices, desired_devices, device_payloads, desired_targets)
@@ -612,9 +589,6 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
             water_temp,
             room_control=room_control,
             assist_running=room_control and self._assist_heating(device_payloads),
-            anti_cycle_offset=self._anti_cycle_offset(
-                device, index, current_power, heating=hvac_mode == HVACMode.HEAT.value
-            ),
         )
         desired_targets[entity_id] = target
 
@@ -798,12 +772,6 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
                 current_power,
                 current_target,
                 room_control=assist_mode == MODE_COMFORT,
-                anti_cycle_offset=self._anti_cycle_offset(
-                    device,
-                    assist_index,
-                    current_power,
-                    heating=hvac_mode == HVACMode.HEAT.value,
-                ),
             )
 
             desired_devices.add(entity_id)
@@ -877,29 +845,9 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
         self._room_snapshots.clear()
         self._out_of_comfort_since.clear()
 
-    def _power_ceiling(self, entity_id: str) -> PowerCeiling:
-        """Return a heat pump's learned power ceiling, creating it when needed."""
-        ceiling = self._power_ceilings.get(entity_id)
-        if ceiling is None:
-            ceiling = PowerCeiling()
-            self._power_ceilings[entity_id] = ceiling
-        return ceiling
-
     def _room_state(self) -> RoomState:
         """Return the room control state to store."""
-        return RoomState(
-            rooms=self._current_room_snapshots(),
-            power_ceilings={
-                entity_id: ceiling.learned_w
-                for entity_id, ceiling in self._power_ceilings.items()
-                if ceiling.learned_w is not None
-            },
-            anti_cycle_offsets={
-                entity_id: tracker.min_offset
-                for entity_id, tracker in self._anti_cycles.items()
-                if tracker.min_offset is not None
-            },
-        )
+        return RoomState(rooms=self._current_room_snapshots())
 
     def _current_room_snapshots(self) -> dict[str, RoomSnapshot]:
         """Return the integrals to save, with the preset and target they belong to."""
@@ -1040,15 +988,12 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
         *,
         room_control: bool = False,
         assist_running: bool = False,
-        anti_cycle_offset: float | None = None,
     ) -> float:
         """Calculate target temperature for a given mode; see calculate_mode_target.
 
         room_control enables the device's room controller (comfort mode);
         the supply temperature and assist_running only apply to the water
-        heat pump, the power ceiling only to an air heat pump. A learned
-        anti-cycling offset keeps the setpoint at least that far above the
-        device's temperature (heating), also as the room control's floor.
+        heat pump.
         """
         cooling = self._is_cooling()
         is_water = self._config.is_water_device(device, index)
@@ -1062,7 +1007,7 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
             self._config.min_setpoint, self._config.max_setpoint, lower_offset, upper_offset
         )
 
-        target = calculate_mode_target(
+        return calculate_mode_target(
             mode,
             current_temp,
             limits,
@@ -1095,30 +1040,6 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
                         water_filtered=self._water_filtered() if is_water else None,
                         assist_running=assist_running,
                         overshoot=self._water_overshoot(),
-                        room_rate=safe_float(
-                            (self.coordinator.data or {}).get("room_derivative")
-                        ),
-                        td_minutes=self._config.device_room_control_td_minutes(
-                            device, index
-                        ),
-                        power=current_power,
-                        power_limit_w=(
-                            None
-                            if is_water
-                            else self._config.device_room_control_power_limit_w(device)
-                        ),
-                        ceiling=(
-                            None
-                            if is_water
-                            else self._power_ceiling(device[CONF_CLIMATE_ENTITY])
-                        ),
-                        # The learned anti-cycling offset is the floor; an
-                        # assist starts gently.
-                        min_offset=anti_cycle_offset,
-                        ramp_per_minute=(
-                            None if is_water else ROOM_CONTROL_ASSIST_RAMP_PER_MINUTE
-                        ),
-                        current_setpoint=current_target,
                         now=datetime.now(UTC),
                     )
                 )
@@ -1126,86 +1047,6 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
                 else None
             ),
         )
-        tracker = self._anti_cycles.get(device.get(CONF_CLIMATE_ENTITY) or "")
-        if anti_cycle_offset is None or cooling or current_temp is None:
-            if tracker is not None:
-                tracker.floor_binding = False
-            return target
-        floor = min(
-            current_temp + anti_cycle_offset,
-            current_temp + upper_offset,
-            self._config.max_setpoint,
-        )
-        if tracker is not None:
-            # The floor holds the setpoint: the pump runs because of it, so
-            # that time does not lower the learned offset.
-            tracker.floor_binding = target <= floor + FLOAT_COMPARISON_EPSILON
-        return max(target, floor)
-
-    def _anti_cycle(self, entity_id: str) -> AntiCycle:
-        """Return a heat pump's anti-cycling state, creating it when needed."""
-        tracker = self._anti_cycles.get(entity_id)
-        if tracker is None:
-            tracker = AntiCycle()
-            self._anti_cycles[entity_id] = tracker
-        return tracker
-
-    def _anti_cycle_offset(
-        self,
-        device: dict[str, Any],
-        index: int,
-        power: float | None,
-        *,
-        heating: bool,
-    ) -> float | None:
-        """Track a heat pump's compressor and return its learned minimum offset.
-
-        None when anti-cycling is off for the pump, while cooling, while the
-        pump does not heat, and while the room is at or near the target: then
-        the setpoint may follow the room down and the compressor may stop,
-        and that stop is not learned from.
-        """
-        entity_id = device.get(CONF_CLIMATE_ENTITY)
-        if (
-            not entity_id
-            or not self._config.device_anti_cycle(device)
-            or self._is_cooling()
-            or not heating
-            or staging.room_near_target(
-                self.current_temperature,
-                self._target_temperature,
-                ANTI_CYCLE_NEAR_TARGET_MARGIN,
-                False,
-            )
-        ):
-            return None
-        tracker = self._anti_cycle(entity_id)
-        self._anti_cycle_seen.add(entity_id)
-        lower = self._config.get_device_lower_offset(device, index)
-        tracker.observe(
-            power,
-            self._config.device_anti_cycle_threshold_w(device),
-            lower,
-            self._config.get_device_upper_offset(device, index),
-            datetime.now(UTC),
-        )
-        return tracker.effective_min_offset(lower)
-
-    def _end_anti_cycle_pass(self) -> None:
-        """Forget the current run of every pump not tracked in this pass."""
-        for entity_id, tracker in self._anti_cycles.items():
-            if entity_id not in self._anti_cycle_seen:
-                tracker.reset_tracking()
-
-    def _anti_cycle_status(self, entity_id: str) -> dict[str, Any]:
-        """Return a heat pump's anti-cycling status for its attributes."""
-        for index, device in enumerate(self._config.devices):
-            if device.get(CONF_CLIMATE_ENTITY) != entity_id:
-                continue
-            enabled = self._config.device_anti_cycle(device)
-            tracker = self._anti_cycles.get(entity_id) or AntiCycle()
-            return tracker.summary(self._config.get_device_lower_offset(device, index), enabled)
-        return {}
 
     def _read_supply_advice(self) -> tuple[float | None, Any]:
         """Return the advised supply temperature and the sensor's raw state."""
@@ -1456,7 +1297,6 @@ class PowerClimateClimate(CoordinatorEntity, ClimateEntity, RestoreEntity):
             hp_modes=self._hp_modes,
             assist_status=self._assist_controller.get_hp_status_info,
             room_status=self._room_status,
-            anti_cycle_status=self._anti_cycle_status,
         )
         advised_temp, raw_state = self._read_supply_advice()
 

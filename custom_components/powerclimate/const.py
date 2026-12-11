@@ -111,26 +111,6 @@ CONF_ROOM_CONTROL_TI_MINUTES = "room_control_ti_minutes"
 # heat pump with floor heating.
 DEFAULT_ROOM_CONTROL_TI_MINUTES_WATER = 30.0
 DEFAULT_ROOM_CONTROL_TI_MINUTES_AIR = 10.0
-# Derivative time: how far ahead the room control looks. It controls on the
-# room temperature expected this long from now at the current rate, so it
-# slows down while the room still rises towards the target. 0 turns it off.
-CONF_ROOM_CONTROL_TD_MINUTES = "room_control_td_minutes"
-DEFAULT_ROOM_CONTROL_TD_MINUTES_WATER = 0.0
-DEFAULT_ROOM_CONTROL_TD_MINUTES_AIR = 30.0
-# The expected room temperature differs at most this much from the measured
-# one, so a spike in the rate does not throw the setpoint around.
-ROOM_PREDICTION_MAX_SHIFT = 1.0
-# Air heat pump power (W) at which it delivers all it can: a higher setpoint
-# gives no extra heat, so the integral stops growing. Empty: the ceiling is
-# learned (see power_ceiling).
-CONF_ROOM_CONTROL_POWER_LIMIT_W = "room_control_power_limit_w"
-# The power must stay at the limit this long before the integral stops, so a
-# short peak does not count; also how long a push must last to learn from it.
-ROOM_CONTROL_POWER_LIMIT_HOLD_SECONDS = 120.0
-# A heat pump counts as flat out from this fraction of its learned ceiling.
-POWER_CEILING_SATURATION_FRACTION = 0.95
-# A learned ceiling follows a lower power at the upper offset this slowly.
-POWER_CEILING_LOWER_TIME_CONSTANT_SECONDS = 3600.0
 # A room controller's integral survives a restart or reload when it was saved
 # at most this long ago (and the preset and room target are unchanged).
 ROOM_SNAPSHOT_MAX_AGE_SECONDS = 30 * 60.0
@@ -138,35 +118,6 @@ ROOM_SNAPSHOT_MAX_AGE_SECONDS = 30 * 60.0
 # of comfort (minimal, off) this long, so a moment out of comfort (a sensor
 # dropping out at start-up, say) does not cost its integral.
 ROOM_CONTROL_RESET_DELAY_SECONDS = 5 * 60.0
-# An assist pump in comfort only turns off once the room is this far above
-# target (for the assist timer).
-ROOM_CONTROL_ASSIST_OFF_MARGIN = 0.5
-# An assist pump's room control raises the setpoint at most this fast
-# (°C per minute), so the pump starts gently instead of flat out.
-ROOM_CONTROL_ASSIST_RAMP_PER_MINUTE = 0.1
-
-# Anti-cycling (anti-pendel) per heat pump, see anti_cycle.py: a learned
-# minimum setpoint offset keeps the compressor running instead of stopping
-# and starting again. Heating only, all presets but boost.
-CONF_ANTI_CYCLE = "anti_cycle"
-CONF_ANTI_CYCLE_POWER_THRESHOLD_W = "anti_cycle_power_threshold_w"
-# The compressor counts as running from this power (W).
-DEFAULT_ANTI_CYCLE_POWER_THRESHOLD_W = 100.0
-# Power below the threshold this long counts as a compressor stop.
-ANTI_CYCLE_STOP_HOLD_SECONDS = 120.0
-# A run shorter than this that ends in a stop is a short cycle.
-ANTI_CYCLE_MIN_RUN_SECONDS = 15 * 60.0
-# Each short cycle raises the minimum offset this much (°C)...
-ANTI_CYCLE_STEP = 0.5
-# ...to at most this far above the lower offset (and never above the upper).
-ANTI_CYCLE_MAX_RAISE = 2.0
-# Each stretch of uninterrupted running this long lowers it one step again.
-ANTI_CYCLE_DECAY_SECONDS = 2 * 3600.0
-# From this far below the target (°C) the room counts as at target: the
-# learned offset steps aside, so the setpoint may follow the room down, and a
-# compressor stop is not learned from (the room is warm enough anyway).
-ANTI_CYCLE_NEAR_TARGET_MARGIN = 0.2
-
 # Setpoint offset configuration
 # Floor = current_temp + lower_offset (lower: -6 to 3)
 # Ceiling = current_temp + upper_offset (upper: -3 to 6)

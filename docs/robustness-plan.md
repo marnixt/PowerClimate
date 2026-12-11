@@ -48,11 +48,12 @@ minimum power, and it runs its own thermostat on the setpoint it receives.
 
 ## Phases
 
-0. **Freeze and measure.** One week without deploys or option changes. Record the baseline
+0. **Freeze and measure** *(done).* One week without deploys or option changes. Record the baseline
    with `scripts/kpi_report.py` and agree on the acceptance criteria before looking at
    results.
-1. **Simplify the air heat pump control** to the target model. Remove the mechanisms it
-   replaces; settings without a code path are dropped (no migration, see AGENTS.md).
+1. **Simplify the air heat pump control** *(built, not yet measured; see below)* to the target
+   model. Remove the mechanisms it replaces; settings without a code path are dropped (no
+   migration, see AGENTS.md).
 2. **Fewer branches.** Fold the preset-specific staging rules into the single model.
 3. **Test against reality.** Extend `tests/room_sim.py` with a realistic unit (minimum power,
    own thermostat on return air with whole-degree resolution, sensor in the air stream) and
@@ -60,6 +61,31 @@ minimum power, and it runs its own thermostat on the setpoint it receives.
    passes only if it does not worsen the KPIs anywhere in that range.
 4. **Change discipline** as written in AGENTS.md: hypothesis and expected KPI first, at most one
    behaviour change per week, settings before code, no device-specific exceptions.
+
+## Phase 1: hypothesis and expectation
+
+Written down before deployment. Nothing new to configure: the minimum push is the existing lower
+heating offset, the band runs from target − stall temperature difference to target + maximum
+overshoot.
+
+**Hypothesis.** The short runs come from the unit's own thermostat, at a setpoint about equal to
+its return air. A fixed minimum push above that point, with on/off on the room as the only way
+to stop, removes them without costing comfort.
+
+**Expected**, on the installation where the baseline was measured (more than 11 short runs a
+day): at most 4 short runs a day, "within ±0.3" not lower than in the baseline week and "above
++0.5" at most 5%. The hypothesis is refuted if the short runs stay, or if they only go away at
+the cost of a room that is too warm.
+
+**Simulation** (`tests/room_sim.py`, −10 to +10 °C, eight kinds of unit): no short runs once the
+push exceeds the gap the unit needs, against 0–24 a day on average per kind of unit without a push;
+the room is within ±0.3 °C at least 84% of the day. A unit that stops at a larger gap needs a
+larger push, not another rule: with too small a push it cycles as before. Setting the push in the
+previous version, without the simpler control, also removed the short runs but kept the room
+within ±0.3 °C for only 80% of the day, against 93%.
+
+A model is not the real thing: it does not know a unit's other reasons to stop (defrosting, oil
+return). That is what the measurement week is for.
 
 ## KPIs
 

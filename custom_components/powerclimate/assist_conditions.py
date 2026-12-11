@@ -4,8 +4,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from .const import ROOM_CONTROL_ASSIST_OFF_MARGIN
-
 if TYPE_CHECKING:
     from .config_accessor import ConfigAccessor
 
@@ -48,10 +46,10 @@ class AssistConditionChecker:
         while it can still push harder, which holds stalled_below_target
         back. None (no room control) leaves the condition as is.
 
-        room_control: the pump's own room control runs (comfort preset).
-        stalled_below_target then fires as soon as the room is below target
-        (no stall delta): the pump starts early, at low power, instead of
-        late and flat out.
+        room_control: the pump's own room control runs (comfort preset). It
+        then follows a plain hysteresis band on the room temperature: on
+        below target minus the stall delta, off from target plus the maximum
+        overshoot (see check_off_conditions).
         """
         if hvac_mode == _HVAC_COOL:
             result = self._check_eta_high_cool(room_temp, target_temp, room_eta_minutes)
@@ -62,6 +60,8 @@ class AssistConditionChecker:
                 return result
             return ConditionResult.not_met()
 
+        if room_control:
+            return self._check_below_band(room_temp, target_temp, water_at_limit)
         result = self._check_eta_high(room_temp, target_temp, room_eta_minutes)
         if result.met:
             return result
@@ -70,7 +70,6 @@ class AssistConditionChecker:
             return result
         result = self._check_stalled_below_target(
             room_temp, target_temp, room_derivative, water_at_limit,
-            stall_delta=0.0 if room_control else None,
         )
         if result.met:
             return result
@@ -87,15 +86,9 @@ class AssistConditionChecker:
         For heating: eta_low, overshoot, stalled_at_target.
         For cooling: eta_low (room nearly cool enough), undershoot, stalled_at_target_cool.
 
-        room_control: the pump's room control runs (comfort preset). eta_low
-        does not count then: the room control looks ahead and eases off
-        itself, so the pump slows down and keeps running instead of stopping
-        short of the target. Nor does stalled_at_target, and overshoot only
-        counts from ROOM_CONTROL_ASSIST_OFF_MARGIN above target: at target
-        the pump keeps running at low power.
+        room_control: the pump's room control runs (comfort preset); only
+        the top of the hysteresis band turns it off.
         """
-        if room_control:
-            room_eta_minutes = None
         if hvac_mode == _HVAC_COOL:
             result = self._check_eta_low(room_eta_minutes)
             if result.met:
@@ -108,21 +101,39 @@ class AssistConditionChecker:
                 return result
             return ConditionResult.not_met()
 
+        if room_control:
+            return self._check_overshoot(
+                room_temp, target_temp, self._config.maximum_overshoot
+            )
         result = self._check_eta_low(room_eta_minutes)
         if result.met:
             return result
-        margin = ROOM_CONTROL_ASSIST_OFF_MARGIN if room_control else 0.0
-        result = self._check_overshoot(room_temp, target_temp, margin)
+        result = self._check_overshoot(room_temp, target_temp)
         if result.met:
             return result
-        if room_control:
-            return ConditionResult.not_met()
         result = self._check_stalled_at_target(room_temp, target_temp, room_derivative)
         if result.met:
             return result
         return ConditionResult.not_met()
 
     # --- Heating ON conditions ---
+
+    def _check_below_band(
+        self,
+        room_temp: float | None,
+        target_temp: float | None,
+        water_at_limit: bool | None,
+    ) -> ConditionResult:
+        """Room below the hysteresis band of a pump with room control.
+
+        The water heat pump pushes harder first (water_at_limit False).
+        """
+        if water_at_limit is False:
+            return ConditionResult.not_met()
+        if (room_temp is not None and target_temp is not None
+                and room_temp < target_temp - self._config.assist_stall_temp_delta):
+            return ConditionResult(met=True, name="stalled_below_target")
+        return ConditionResult.not_met()
 
     def _check_eta_high(self, room_temp: float | None, target_temp: float | None,
                         room_eta_minutes: float | None) -> ConditionResult:
@@ -154,8 +165,7 @@ class AssistConditionChecker:
 
     def _check_stalled_below_target(self, room_temp: float | None, target_temp: float | None,
                                     room_derivative: float | None,
-                                    water_at_limit: bool | None = None,
-                                    stall_delta: float | None = None) -> ConditionResult:
+                                    water_at_limit: bool | None = None) -> ConditionResult:
         """Room below target (by more than the stall delta) and not warming up.
 
         With room control the water heat pump pushes harder first; the
@@ -163,8 +173,7 @@ class AssistConditionChecker:
         """
         if water_at_limit is False:
             return ConditionResult.not_met()
-        if stall_delta is None:
-            stall_delta = self._config.assist_stall_temp_delta
+        stall_delta = self._config.assist_stall_temp_delta
         if (room_derivative is not None and room_derivative <= 0.0
             and room_temp is not None and target_temp is not None
             and room_temp < (target_temp - stall_delta)):

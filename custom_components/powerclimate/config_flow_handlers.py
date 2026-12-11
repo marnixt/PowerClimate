@@ -14,8 +14,6 @@ from homeassistant.helpers.selector import selector
 
 from .const import (
     CONF_ALLOW_ON_OFF_CONTROL,
-    CONF_ANTI_CYCLE,
-    CONF_ANTI_CYCLE_POWER_THRESHOLD_W,
     CONF_ASSIST_OFF_ETA_THRESHOLD_MINUTES,
     CONF_ASSIST_ON_ETA_THRESHOLD_MINUTES,
     CONF_CLIMATE_ENTITY,
@@ -33,8 +31,6 @@ from .const import (
     CONF_MIN_SETPOINT_OVERRIDE,
     CONF_MIRROR_CLIMATE_ENTITIES,
     CONF_ROOM_CONTROL,
-    CONF_ROOM_CONTROL_POWER_LIMIT_W,
-    CONF_ROOM_CONTROL_TD_MINUTES,
     CONF_ROOM_CONTROL_TI_MINUTES,
     CONF_ROOM_SENSORS,
     CONF_SUPPLY_ADVICE_SENSOR,
@@ -43,13 +39,10 @@ from .const import (
     CONF_WATER_SENSOR,
     CONTROL_MODE_CONTROLLED,
     CONTROL_MODE_OBSERVE,
-    DEFAULT_ANTI_CYCLE_POWER_THRESHOLD_W,
     DEFAULT_ENTRY_NAME,
     DEFAULT_LOWER_SETPOINT_OFFSET_ASSIST,
     DEFAULT_LOWER_SETPOINT_OFFSET_COOLING,
     DEFAULT_LOWER_SETPOINT_OFFSET_HP1,
-    DEFAULT_ROOM_CONTROL_TD_MINUTES_AIR,
-    DEFAULT_ROOM_CONTROL_TD_MINUTES_WATER,
     DEFAULT_ROOM_CONTROL_TI_MINUTES_AIR,
     DEFAULT_ROOM_CONTROL_TI_MINUTES_WATER,
     DEFAULT_UPPER_SETPOINT_OFFSET_ASSIST,
@@ -110,26 +103,6 @@ def ti_minutes_selector() -> Any:
     )
 
 
-def td_minutes_selector() -> Any:
-    """Create a selector for the room control's derivative time in minutes."""
-    return selector(
-        {"number": {"min": 0, "max": 120, "step": 1, "unit_of_measurement": "min"}}
-    )
-
-
-def power_limit_selector() -> Any:
-    """Create a selector for the power at which an air heat pump is at its maximum."""
-    return selector(
-        {"number": {"min": 0, "max": 20000, "step": 50, "unit_of_measurement": "W"}}
-    )
-
-
-def room_control_power_limit_input(user_input: dict[str, Any]) -> float | None:
-    """Return the submitted power limit; empty or 0 means no limit."""
-    value = safe_float(user_input.get(CONF_ROOM_CONTROL_POWER_LIMIT_W))
-    return value if value is not None and value > 0 else None
-
-
 def device_temperature_field(defaults: dict[str, Any]) -> dict[Any, Any]:
     """Return the optional device temperature sensor field (clearable)."""
     return build_fields(
@@ -145,55 +118,20 @@ def device_temperature_input(user_input: dict[str, Any]) -> str | None:
     return value or None
 
 
-def anti_cycle_threshold_selector() -> Any:
-    """Create a selector for the power from which a compressor counts as running."""
-    return selector(
-        {"number": {"min": 1, "max": 5000, "step": 10, "unit_of_measurement": "W"}}
-    )
-
-
-def anti_cycle_fields() -> tuple[tuple[str, Any], ...]:
-    """Return the anti-cycling fields of a device's control section."""
-    return (
-        (CONF_ANTI_CYCLE, bool),
-        (CONF_ANTI_CYCLE_POWER_THRESHOLD_W, anti_cycle_threshold_selector()),
-    )
-
-
-def anti_cycle_input(user_input: dict[str, Any]) -> dict[str, Any]:
-    """Return the submitted anti-cycling settings."""
-    threshold = safe_float(user_input.get(CONF_ANTI_CYCLE_POWER_THRESHOLD_W))
-    return {
-        CONF_ANTI_CYCLE: bool(user_input.get(CONF_ANTI_CYCLE, False)),
-        CONF_ANTI_CYCLE_POWER_THRESHOLD_W: (
-            threshold
-            if threshold is not None and threshold > 0
-            else DEFAULT_ANTI_CYCLE_POWER_THRESHOLD_W
-        ),
-    }
-
-
 def room_control_fields() -> tuple[tuple[str, Any], ...]:
     """Return the room control fields of a device's control section."""
     return (
         (CONF_ROOM_CONTROL, bool),
         (CONF_ROOM_CONTROL_TI_MINUTES, ti_minutes_selector()),
-        (CONF_ROOM_CONTROL_TD_MINUTES, td_minutes_selector()),
     )
 
 
-def room_control_input(
-    user_input: dict[str, Any], default_ti: float, default_td: float
-) -> dict[str, Any]:
+def room_control_input(user_input: dict[str, Any], default_ti: float) -> dict[str, Any]:
     """Return the submitted room control settings of a device."""
     ti_minutes = safe_float(user_input.get(CONF_ROOM_CONTROL_TI_MINUTES), default_ti)
-    td_minutes = safe_float(user_input.get(CONF_ROOM_CONTROL_TD_MINUTES), default_td)
     return {
         CONF_ROOM_CONTROL: bool(user_input.get(CONF_ROOM_CONTROL, False)),
         CONF_ROOM_CONTROL_TI_MINUTES: ti_minutes if ti_minutes and ti_minutes > 0 else default_ti,
-        CONF_ROOM_CONTROL_TD_MINUTES: (
-            td_minutes if td_minutes is not None and td_minutes >= 0 else default_td
-        ),
     }
 
 
@@ -620,9 +558,6 @@ WATER_DEVICE_DEFAULTS: dict[str, Any] = {
     CONF_ALLOW_ON_OFF_CONTROL: False,
     CONF_ROOM_CONTROL: False,
     CONF_ROOM_CONTROL_TI_MINUTES: DEFAULT_ROOM_CONTROL_TI_MINUTES_WATER,
-    CONF_ROOM_CONTROL_TD_MINUTES: DEFAULT_ROOM_CONTROL_TD_MINUTES_WATER,
-    CONF_ANTI_CYCLE: False,
-    CONF_ANTI_CYCLE_POWER_THRESHOLD_W: DEFAULT_ANTI_CYCLE_POWER_THRESHOLD_W,
 }
 
 AIR_DEVICE_DEFAULTS: dict[str, Any] = {
@@ -635,10 +570,6 @@ AIR_DEVICE_DEFAULTS: dict[str, Any] = {
     CONF_ALLOW_ON_OFF_CONTROL: False,
     CONF_ROOM_CONTROL: False,
     CONF_ROOM_CONTROL_TI_MINUTES: DEFAULT_ROOM_CONTROL_TI_MINUTES_AIR,
-    CONF_ROOM_CONTROL_TD_MINUTES: DEFAULT_ROOM_CONTROL_TD_MINUTES_AIR,
-    CONF_ROOM_CONTROL_POWER_LIMIT_W: None,
-    CONF_ANTI_CYCLE: False,
-    CONF_ANTI_CYCLE_POWER_THRESHOLD_W: DEFAULT_ANTI_CYCLE_POWER_THRESHOLD_W,
 }
 
 
@@ -694,7 +625,6 @@ def build_water_device_schema(
             (CONF_UPPER_SETPOINT_OFFSET_HEATING, upper_offset_selector()),
             (CONF_ALLOW_ON_OFF_CONTROL, bool),
             *room_control_fields(),
-            *anti_cycle_fields(),
         ),
     )
 
@@ -766,12 +696,7 @@ def process_water_device_input(
         ),
         CONF_LOWER_SETPOINT_OFFSET_HEATING: lower_offset,
         CONF_UPPER_SETPOINT_OFFSET_HEATING: upper_offset,
-        **room_control_input(
-            user_input,
-            DEFAULT_ROOM_CONTROL_TI_MINUTES_WATER,
-            DEFAULT_ROOM_CONTROL_TD_MINUTES_WATER,
-        ),
-        **anti_cycle_input(user_input),
+        **room_control_input(user_input, DEFAULT_ROOM_CONTROL_TI_MINUTES_WATER),
     }
 
     return device, {}
@@ -819,18 +744,10 @@ def build_air_device_schema(
             (CONF_UPPER_SETPOINT_OFFSET_COOLING, upper_offset_selector()),
         ),
     )
-    control_fields = {
-        **build_fields(
-            defaults,
-            ((CONF_ALLOW_ON_OFF_CONTROL, bool), *room_control_fields()),
-        ),
-        **build_fields(
-            defaults,
-            ((CONF_ROOM_CONTROL_POWER_LIMIT_W, power_limit_selector()),),
-            clearable=True,
-        ),
-        **build_fields(defaults, anti_cycle_fields()),
-    }
+    control_fields = build_fields(
+        defaults,
+        ((CONF_ALLOW_ON_OFF_CONTROL, bool), *room_control_fields()),
+    )
 
     return sectioned_schema(
         (
@@ -908,13 +825,7 @@ def process_air_device_input(
         CONF_UPPER_SETPOINT_OFFSET_HEATING: upper_h,
         CONF_LOWER_SETPOINT_OFFSET_COOLING: lower_c,
         CONF_UPPER_SETPOINT_OFFSET_COOLING: upper_c,
-        **room_control_input(
-            user_input,
-            DEFAULT_ROOM_CONTROL_TI_MINUTES_AIR,
-            DEFAULT_ROOM_CONTROL_TD_MINUTES_AIR,
-        ),
-        CONF_ROOM_CONTROL_POWER_LIMIT_W: room_control_power_limit_input(user_input),
-        **anti_cycle_input(user_input),
+        **room_control_input(user_input, DEFAULT_ROOM_CONTROL_TI_MINUTES_AIR),
     }
 
     return device, {}

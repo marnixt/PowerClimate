@@ -153,8 +153,8 @@ class AssistPumpController:
             water_at_limit: Whether the water heat pump's room control can
                 push no harder; None without room control.
             room_control: The pump's own room control runs (comfort preset);
-                it then starts as soon as the room is below target and only
-                turns off well above it (see AssistConditionChecker).
+                a hysteresis band on the room temperature then turns it on
+                and off (see AssistConditionChecker).
 
         Returns:
             Updated AssistTimerState.

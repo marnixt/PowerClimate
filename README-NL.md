@@ -18,7 +18,7 @@ Niet gelieerd aan Home Assistant.
 - **Offsets en grenzen per apparaat**: aparte onder- en bovenoffsets voor verwarmen en koelen per apparaat, plus een globaal minimum en maximum setpoint.
 - **Verwarmen en koelen**: luchtwarmtepompen die kunnen koelen doen mee in de koelmodus; de waterwarmtepomp doet niet mee met koelen.
 - **Assists handmatig of automatisch**: jij bepaalt wanneer assists draaien, of PowerClimate zet ze aan en uit met timers en bescherming tegen pendelen.
-- **Anti-pendel per warmtepomp**: optioneel leert PowerClimate hoe ver het setpoint van een warmtepomp boven zijn eigen temperatuur moet blijven, zodat de compressor blijft draaien in plaats van stoppen en weer starten.
+- **Rustig draaien**: een minimale duw per warmtepomp houdt de compressor op laag vermogen draaiend in plaats van stoppen en weer starten.
 - **Presets**: `none`, `boost`, `away`, `main only` (alleen de hoofdwarmtepomp) , `supply advice` (stuur de aanvoertemperatuur van de waterwarmtepomp naar een advieswaarde) en `comfort` (warmtepompen duwen harder zolang de kamer onder het doel blijft).
 - **Thermostaat-mirroring**: setpointwijzigingen op gekozen thermostaten worden naar PowerClimate gekopieerd.
 - **Diagnostiek**: een modussensor per warmtepomp, temperatuurverloop van ruimte en water, totaal vermogen en een diagnostiekdownload.
@@ -54,7 +54,7 @@ Kopieer `custom_components/powerclimate/` naar `config/custom_components/` van j
 
    ![Een luchtwarmtepomp instellen.](docs/images/config-air-device.png)
 
-De **eigen temperatuursensor** is optioneel. Laat je hem leeg, dan gebruikt PowerClimate de temperatuur die de climate-entiteit van de warmtepomp meldt. Vul je hem in, dan vervangt die sensor die temperatuur als eigen temperatuur van de warmtepomp: de basis voor zijn offsets, anti-pendel en kamerregeling. Gebruik dit als de warmtepomp regelt op een temperatuur die zijn climate-entiteit niet laat zien, bijvoorbeeld de retourlucht van een airco die 1–2 °C boven de kamer ligt. Zo'n sensor meldt soms hele graden die elke paar seconden heen en weer springen: PowerClimate volgt elke wijziging en gebruikt bij verwarmen de hoogste waarde van de laatste 5 minuten (bij koelen de laagste), zodat het setpoint boven de pieken blijft waarop de unit zou stoppen. Zolang de sensor niet beschikbaar is, wordt de temperatuur van de climate-entiteit gebruikt.
+De **eigen temperatuursensor** is optioneel. Laat je hem leeg, dan gebruikt PowerClimate de temperatuur die de climate-entiteit van de warmtepomp meldt. Vul je hem in, dan vervangt die sensor die temperatuur als eigen temperatuur van de warmtepomp: de basis voor zijn offsets en kamerregeling. Gebruik dit als de warmtepomp regelt op een temperatuur die zijn climate-entiteit niet laat zien, bijvoorbeeld de retourlucht van een airco die 1–2 °C boven de kamer ligt. Zo'n sensor meldt soms hele graden die elke paar seconden heen en weer springen: PowerClimate volgt elke wijziging en gebruikt bij verwarmen de hoogste waarde van de laatste 5 minuten (bij koelen de laagste), zodat het setpoint boven de pieken blijft waarop de unit zou stoppen. Zolang de sensor niet beschikbaar is, wordt de temperatuur van de climate-entiteit gebruikt.
 
 Stel de onderste verwarmingsoffset zo in dat de warmtepomp bijna, maar niet helemaal stopt: met −3 °C is het setpoint minstens 17 °C als de warmtepomp zelf 20 °C meet.
 
