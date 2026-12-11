@@ -9,6 +9,10 @@ Room (only while PowerClimate is on):
   within_0_3   share of the time within ±0.3 °C of the target
   above_0_5    share of the time more than 0.5 °C above the target
   below_0_3    share of the time more than 0.3 °C below the target
+  setback_h    hours left out of these: after the target was lowered (a night
+               setback) until the room has come down to within 0.3 °C of it.
+               No control can cool a room faster, so it says nothing about
+               the control.
 
 Per heat pump (from its power sensor):
   starts       compressor starts (power at or above the threshold; a stop
@@ -191,6 +195,29 @@ def state_at(series: list[tuple[datetime, object]], when: datetime) -> object:
     return value
 
 
+def setback_mask(
+    rooms: list[float | None], targets: list[float | None], modes: list[str | None]
+) -> list[bool]:
+    """Return for each moment whether the room still comes down to a lowered target.
+
+    While heating only: from a drop of the target until the room is within
+    0.3 °C of it or the target rises again.
+    """
+    mask: list[bool] = []
+    settling, last = False, None
+    for room, target, mode in zip(rooms, targets, modes, strict=True):
+        if mode != "heat":
+            settling = False
+        elif target is not None and last is not None and target != last:
+            settling = target < last
+        if target is not None:
+            last = target
+        if settling and room is not None and target is not None and room <= target + 0.3 + 1e-9:
+            settling = False
+        mask.append(settling)
+    return mask
+
+
 @dataclass
 class RoomDay:
     minutes: int = 0
@@ -198,12 +225,22 @@ class RoomDay:
     within: int = 0
     above: int = 0
     below: int = 0
+    setback: int = 0
     presets: dict[str, int] = field(default_factory=dict)
 
-    def add(self, room: float | None, target: float | None, preset: str | None) -> None:
+    def add(
+        self,
+        room: float | None,
+        target: float | None,
+        preset: str | None,
+        setback: bool = False,
+    ) -> None:
         if preset:
             self.presets[preset] = self.presets.get(preset, 0) + 1
         if room is None or target is None:
+            return
+        if setback:
+            self.setback += 1
             return
         error = room - target
         self.minutes += 1
@@ -288,18 +325,25 @@ def report_entry(ha: HomeAssistant, entry: dict, args, tz: ZoneInfo, start, end)
             "threshold": threshold,
         })
 
+    # Over the whole period, so a setback carries on past midnight.
+    mask = setback_mask(
+        resample(room, start, end), resample(target, start, end), resample(pc_state, start, end)
+    )
+    setback = [(start + timedelta(seconds=i * STEP_SECONDS), m) for i, m in enumerate(mask)]
+
     rows = []
     for day in local_days(start, end, tz):
         lo, hi = day_bounds(day, tz, start, end)
         if lo >= hi:
             continue
         room_day = RoomDay()
-        for r, tg, st, pr in zip(
+        for r, tg, st, pr, sb in zip(
             resample(room, lo, hi), resample(target, lo, hi),
-            resample(pc_state, lo, hi), resample(preset, lo, hi), strict=True,
+            resample(pc_state, lo, hi), resample(preset, lo, hi),
+            resample(setback, lo, hi), strict=True,
         ):
             if st in ("heat", "cool"):
-                room_day.add(r, tg, pr)
+                room_day.add(r, tg, pr, bool(sb))
         restarts = sum(
             1 for (_, a), (t1, b) in itertools.pairwise(pc_state)
             if lo <= t1 < hi and b == "unavailable" and a != "unavailable"
@@ -317,6 +361,7 @@ def report_entry(ha: HomeAssistant, entry: dict, args, tz: ZoneInfo, start, end)
             "within_0_3": room_day.share(room_day.within),
             "above_0_5": room_day.share(room_day.above),
             "below_0_3": room_day.share(room_day.below),
+            "setback_h": round(room_day.setback / 60, 1),
             "presets": " ".join(
                 f"{k}:{round(100 * v / sum(room_day.presets.values()))}%"
                 for k, v in sorted(room_day.presets.items(), key=lambda kv: -kv[1])
@@ -379,14 +424,15 @@ def write_reports(rows: list[dict], out_dir: Path, stamp: str) -> list[Path]:
             "## Room",
             "",
             "| day | hours | outdoor °C | restarts | mean err | within ±0.3 % "
-            "| above +0.5 % | below −0.3 % | presets |",
-            "|---|---|---|---|---|---|---|---|---|",
+            "| above +0.5 % | below −0.3 % | setback h | presets |",
+            "|---|---|---|---|---|---|---|---|---|---|",
         ]
         for r in entry_rows:
             lines.append(
                 f"| {r['day']} | {r['hours']} | {fmt(r['outdoor'])} | {r['restarts']} "
                 f"| {fmt(r['err_mean'])} | {fmt(r['within_0_3'], 'within_0_3')} "
-                f"| {fmt(r['above_0_5'], 'above_0_5')} | {fmt(r['below_0_3'])} | {r['presets']} |"
+                f"| {fmt(r['above_0_5'], 'above_0_5')} | {fmt(r['below_0_3'])} "
+                f"| {r['setback_h']} | {r['presets']} |"
             )
         names = [d["name"] for d in entry_rows[0]["devices"]] if entry_rows else []
         for i, name in enumerate(names):
@@ -414,7 +460,7 @@ def write_reports(rows: list[dict], out_dir: Path, stamp: str) -> list[Path]:
         with csv_path.open("w", newline="", encoding="utf-8") as handle:
             writer = csv.writer(handle)
             room_keys = ["day", "hours", "outdoor", "restarts", "err_mean", "within_0_3",
-                         "above_0_5", "below_0_3", "presets"]
+                         "above_0_5", "below_0_3", "setback_h", "presets"]
             dev_keys = ["starts", "short_runs", "short_by_unit", "short_by_pc", "median_run",
                         "kwh", "switch_ons", "sp_changes"]
             writer.writerow(room_keys + [f"{n}:{k}" for n in names for k in dev_keys])

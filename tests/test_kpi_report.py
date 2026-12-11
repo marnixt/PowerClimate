@@ -58,3 +58,26 @@ def test_criteria():
     assert not kpi.check("above_0_5", 6.0)
     assert kpi.check("unknown_kpi", 1)
     assert kpi.check("above_0_5", None)
+
+
+def test_setback_lasts_until_the_room_has_come_down():
+    rooms = [22.0, 22.0, 21.5, 21.3, 21.6]
+    targets = [22.0, 21.0, 21.0, 21.0, 21.0]
+    # Once settled, a warm room counts again.
+    assert kpi.setback_mask(rooms, targets, ["heat"] * 5) == [False, True, True, False, False]
+
+
+def test_setback_ends_when_the_target_rises():
+    rooms, targets = [22.0] * 4, [22.0, 20.0, 21.0, 21.0]
+    assert kpi.setback_mask(rooms, targets, ["heat"] * 4) == [False, True, False, False]
+
+
+def test_setback_only_counts_while_heating():
+    assert kpi.setback_mask([22.0] * 2, [22.0, 20.0], ["cool"] * 2) == [False, False]
+
+
+def test_setback_minutes_are_left_out_of_the_shares():
+    day = kpi.RoomDay()
+    day.add(22.0, 20.0, "comfort", setback=True)
+    day.add(20.0, 20.0, "comfort")
+    assert (day.minutes, day.setback, day.above) == (1, 1, 0)

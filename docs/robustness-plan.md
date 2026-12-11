@@ -74,5 +74,10 @@ minimum power, and it runs its own thermostat on the setpoint it receives.
 | short runs by unit / by PowerClimate | who ended the short runs |
 | kWh, setpoint changes, restarts | energy, setpoint churn, integration restarts |
 
+After the target is lowered (a night setback), the room shares leave out the time until the
+room has come down to within 0.3 °C of it; the report shows those hours. This was corrected
+after the first measurement week, when nearly all "overshoot" turned out to be setback. The
+limits themselves did not change.
+
 The acceptance criteria are in `CRITERIA` at the top of the script. Compare weeks with similar
 outdoor temperatures and the same preset; a mild week is not better control than a cold one.
